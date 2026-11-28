@@ -1,5 +1,5 @@
 /* ============================================================
-   塗鴉（獨立模組・尚未接入 Pearla）
+   塗鴉（獨立模組・已接入 Pearla）
    用法與「紀念日 anniversary.js」相同：window.DD 提供 open / view，
    點擊用 data-a="dd" 與 data-a="dd:xxx"。接入步驟見 INTEGRATION.md
    資料存在 S.doodle：{set, colors, history, run}

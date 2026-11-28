@@ -50,16 +50,7 @@
     function fitSoon(t) { if (fqs.indexOf(t) < 0)
         fqs.push(t); if (fq)
         return; fq = requestAnimationFrame(function () { fq = null; var l = fqs; fqs = []; l.forEach(function (x) { fit(x); }); }); }
-    /* 程式把 value 清空／改掉時（例如送出後 i.value=''）也要重新量高度 */
-    try {
-        var vd = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
-        Object.defineProperty(HTMLTextAreaElement.prototype, 'value', { configurable: true, enumerable: vd.enumerable, get: vd.get, set: function (v) { vd.set.call(this, v); if (this.classList && this.classList.contains('sl')) {
-                var s = this;
-                fit(s, 1);
-                requestAnimationFrame(function () { fit(s, 1); });
-            } } });
-    }
-    catch (e) { }
+    /* 以事件與 observer 處理動態節點，不覆寫原生 DOM prototype。 */
     var ro = window.ResizeObserver ? new ResizeObserver(function (es) { es.forEach(function (e) { var t = e.target; if (t._w !== t.clientWidth)
         fitSoon(t); }); }) : null;
     function conv(i) {
@@ -83,19 +74,21 @@
             if (wanted(l[k]))
                 conv(l[k]);
     }
-    try {
-        var d = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
-        Object.defineProperty(Element.prototype, 'innerHTML', { configurable: true, enumerable: d.enumerable, get: d.get, set: function (v) { d.set.call(this, v); if (typeof v === 'string' && v.indexOf('<input') > -1)
-                sweep(this); } });
-        var ia = Element.prototype.insertAdjacentHTML;
-        Element.prototype.insertAdjacentHTML = function (p, h) { ia.call(this, p, h); if (typeof h === 'string' && h.indexOf('<input') > -1)
-            sweep((p === 'beforebegin' || p === 'afterend') ? this.parentNode : this); };
-        var od = Object.getOwnPropertyDescriptor(Element.prototype, 'outerHTML');
-        Object.defineProperty(Element.prototype, 'outerHTML', { configurable: true, enumerable: od.enumerable, get: od.get, set: function (v) { var p = this.parentNode; od.set.call(this, v); if (p && typeof v === 'string' && v.indexOf('<input') > -1)
-                sweep(p); } });
+    function observeInputs() {
+        if (!window.MutationObserver || !document.body)
+            return;
+        var mo = new MutationObserver(function (records) {
+            records.forEach(function (r) {
+                for (var k = 0; k < r.addedNodes.length; k++) {
+                    var n = r.addedNodes[k];
+                    if (n.nodeType === 1)
+                        sweep(n.matches && n.matches('input') ? n.parentNode || n : n);
+                }
+            });
+        });
+        mo.observe(document.body, { childList: true, subtree: true });
     }
-    catch (e) { }
-    document.addEventListener('DOMContentLoaded', function () { sweep(document.body); });
+    document.addEventListener('DOMContentLoaded', function () { sweep(document.body); observeInputs(); });
     document.addEventListener('input', function (e) {
         var t = e.target;
         if (!t || !t.classList || !t.classList.contains('sl'))
