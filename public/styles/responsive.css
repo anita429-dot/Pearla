@@ -1,0 +1,431 @@
+/* Pearla RWD：載入於所有主題樣式之後，讓手機與平板以流動版面呈現。 */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 0;
+  width: 100%;
+  overflow-x: clip;
+  touch-action: pan-x pan-y pinch-zoom;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  min-width: 0;
+  width: 100%;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+
+#app {
+  width: min(100%, 460px);
+  min-width: 0;
+  margin-inline: auto;
+}
+
+#v,
+#v > *,
+.card,
+.row,
+.box,
+.chh,
+#cl,
+#f,
+.tabs,
+.pager,
+.pf-row,
+.pf-item {
+  min-width: 0;
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+input,
+textarea,
+select,
+button {
+  max-width: 100%;
+  font: inherit;
+}
+
+input,
+textarea,
+select {
+  min-width: 0;
+}
+
+textarea,
+pre,
+code,
+.pf-ftxt,
+.pf-fnote,
+.pf-fut,
+.cx-doc,
+.cal2-v {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (max-width: 600px) {
+  :root {
+    --fz: 1.12;
+  }
+
+  #app {
+    max-width: 460px;
+  }
+
+  #v {
+    padding: 12px 12px 10px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(5px, 2vw, 9px);
+  }
+
+  .tile {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .tile-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tabs {
+    gap: 2px;
+    margin-inline: 6px;
+    padding-inline: 2px;
+    padding-bottom: max(2px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .tab {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 2px;
+  }
+
+  .tab img,
+  .tab[data-t="home"] img,
+  .tab[data-t="cards"] img,
+  .tab[data-t="contacts"] img {
+    width: clamp(34px, 10vw, 42px);
+    height: clamp(34px, 10vw, 42px);
+  }
+
+  .tab[data-t="chat"] img {
+    width: clamp(40px, 12vw, 48px);
+    height: clamp(40px, 12vw, 48px);
+  }
+
+  .ph2 {
+    gap: 7px;
+    padding-left: 48px;
+  }
+
+  .ph2 h1 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ph2 > .ib:first-child {
+    left: max(10px, env(safe-area-inset-left, 0px));
+  }
+
+  .card {
+    padding: clamp(10px, 3.4vw, 14px);
+  }
+
+  .row,
+  .srow {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .chh {
+    gap: 7px;
+  }
+
+  #cl {
+    width: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #cl .m {
+    max-width: 100%;
+  }
+
+  #cl .m .b {
+    min-width: 0;
+    max-width: min(78%, 340px);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  #cl .qt,
+  #cl .qabox {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #f {
+    width: 100%;
+    align-items: flex-end;
+    gap: 4px;
+  }
+
+  #f input,
+  #f textarea {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+  }
+
+  #f .btn,
+  #f .ib {
+    flex: 0 0 auto;
+  }
+
+  #sh {
+    padding-left: max(0px, env(safe-area-inset-left, 0px));
+    padding-right: max(0px, env(safe-area-inset-right, 0px));
+  }
+
+  #sh .box {
+    width: 100%;
+    max-width: 460px;
+    max-height: min(88dvh, 900px);
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #sh.mid {
+    padding: 12px max(12px, env(safe-area-inset-right, 0px)) 12px max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  #sh.mid .box,
+  #sh.ask .box,
+  #sh.coninfo .box {
+    width: 100%;
+    max-width: 460px;
+    max-height: min(90dvh, 900px);
+  }
+
+  #sh.chat-pop .box {
+    left: 50%;
+    width: min(calc(100vw - 24px), 350px);
+    max-width: calc(100vw - 24px);
+    transform: translateX(-50%);
+    bottom: calc(var(--pop-b, 70px) + env(safe-area-inset-bottom, 0px));
+  }
+
+  #daily-pop .daily-box,
+  .calpop-box {
+    max-width: calc(100vw - 24px);
+    max-height: min(60dvh, 520px);
+    overflow: auto;
+  }
+
+  .mom-cover,
+  .mom-head,
+  .mom-wall,
+  .mom-imgs,
+  .mom-pubfix {
+    max-width: 100%;
+  }
+
+  .mom-imgs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .mom-imgs img {
+    max-width: 100%;
+    object-fit: cover;
+  }
+
+  .mw-g {
+    grid-template-columns: repeat(3, minmax(0, var(--c)));
+    max-width: 100%;
+  }
+
+  .avc {
+    width: min(240px, 70vw);
+    height: min(240px, 70vw);
+  }
+
+  .pm-wrap {
+    width: min(220px, 68vw);
+    height: min(220px, 68vw);
+  }
+
+  .kitchen-ingredients {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .cal2-grid,
+  .pc-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: clamp(2px, 1vw, 4px);
+  }
+
+  .cal2-d {
+    min-width: 0;
+    padding-inline: 1px;
+    border-radius: clamp(6px, 2vw, 12px);
+  }
+
+  .pf-row {
+    gap: 7px;
+    padding-inline: 10px;
+  }
+
+  .pf-k {
+    max-width: 9em;
+  }
+
+  .pf-sum {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .pf-add,
+  .pf-fuadd,
+  .pf-newtag {
+    min-width: 0;
+  }
+
+  .pf-add input,
+  .pf-fuadd textarea,
+  .pf-newtag input {
+    min-width: 0;
+  }
+
+  .cx-doc,
+  .cx-doc * {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  :root {
+    --fz: 1.04;
+  }
+
+  #v {
+    padding-inline: 10px;
+  }
+
+  .card {
+    padding: 10px;
+    border-radius: 15px;
+  }
+
+  .grid {
+    gap: 5px;
+  }
+
+  .tile {
+    padding-inline: 1px;
+  }
+
+  .tile-label {
+    font-size: max(10px, calc(10px * var(--fz, 1)));
+    letter-spacing: 0;
+  }
+
+  .chat-pop-grid,
+  .eg,
+  .av-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .kitchen-ingredients {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .kitchen-recipes {
+    grid-template-columns: 1fr;
+  }
+
+  .pf-k {
+    flex-basis: 6.5em;
+    max-width: 6.5em;
+  }
+
+  .mom-head > .av.big {
+    left: 10px;
+    width: 64px !important;
+    height: 64px !important;
+  }
+
+  .mom-head .mom-sig {
+    left: 82px;
+    right: 8px;
+  }
+
+  .mom-sig {
+    gap: 4px;
+    padding-inline: 7px;
+  }
+
+  .mw-g {
+    --g: min(var(--g), 4px);
+  }
+
+  .bctl {
+    grid-template-columns: minmax(0, 1fr) 52px;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  #sh .box,
+  #sh.mid .box,
+  #sh.ask .box,
+  #sh.coninfo .box {
+    max-height: 92dvh;
+    padding-top: 10px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  #sh.mid {
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+
+  #sh.chat-pop .box {
+    height: min(210px, 48dvh);
+    min-height: 120px;
+    max-height: 48dvh;
+  }
+
+  .tabs {
+    margin-top: 1px;
+    margin-bottom: 2px;
+  }
+}
+
+@media (min-width: 601px) {
+  #app {
+    width: min(100%, 460px);
+  }
+}
