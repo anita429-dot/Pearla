@@ -1,0 +1,11 @@
+{
+  "name": "pearla-static-site",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pearla 靜態網站原始碼與品質檢查",
+  "scripts": {
+    "test": "node scripts/check.js",
+    "check": "node scripts/check.js",
+    "smoke": "node scripts/smoke.js"
+  }
+}
