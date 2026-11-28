@@ -2,6 +2,46 @@
 const LWMAX_DEF = 28800, MOM_TMAX_DEF = 21600;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* 使用者資料可能來自備份檔；圖片只允許 data/blob、同源 URL 或相對路徑。 */
+function safeImageUrl(value) {
+    if (typeof value !== 'string' || !value || value.length > 12 * 1024 * 1024)
+        return '';
+    const v = value.trim();
+    if (/^data:image\/(?:png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i.test(v))
+        return v;
+    if (/^blob:[^\s"'<>]+$/i.test(v))
+        return v;
+    if (/^(?:\.\.?\/|\/)[^\s"'<>]*$/.test(v) && !/^\/\//.test(v))
+        return v;
+    try {
+        const u = new URL(v, location.href);
+        if ((u.protocol === 'http:' || u.protocol === 'https:') && u.origin === location.origin)
+            return u.href;
+    }
+    catch (e) { }
+    return '';
+}
+const imgSrc = value => esc(imgU(safeImageUrl(value)));
+const imgCss = value => { const u = imgU(safeImageUrl(value)); return u ? esc('url("' + u + '")') : ''; };
+function sanitizeStateImages(value, key) {
+    if (!value || typeof value !== 'object')
+        return value;
+    if (Array.isArray(value)) {
+        for (let i = 0; i < value.length; i++)
+            value[i] = sanitizeStateImages(value[i], key);
+        return value;
+    }
+    Object.keys(value).forEach(k => {
+        const v = value[k];
+        if (typeof v === 'string' && /^(?:img|imgs|av|cover|image|images)$/i.test(k))
+            value[k] = safeImageUrl(v);
+        else if (Array.isArray(v) && /^(?:img|imgs|images)$/i.test(k))
+            value[k] = v.map(x => typeof x === 'string' ? safeImageUrl(x) : sanitizeStateImages(x, k));
+        else if (v && typeof v === 'object')
+            value[k] = sanitizeStateImages(v, k);
+    });
+    return value;
+}
 const uid = () => Math.random().toString(36).slice(2, 9);
 const rnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const ri = n => Math.floor(rnd() * n);
@@ -11,15 +51,44 @@ const WAITS = [3, 10, 30, 60, 300, 900, 1800, 3600, 7200];
 const WL = s => s < 60 ? s + ' 秒' : s < 3600 ? s / 60 + ' 分鐘' : s / 3600 + ' 小時';
 let S, db, tab = 'home', scope = 'e', kind = 'card', selCat = null, askCb = null, jump = null, catDirty = false, emoScope = 'e', emoCat = null, notifBack = false, homeSnap = null, lastRenderedTab = '';
 /* ── IndexedDB ── */
-const idb = () => new Promise(r => { try {
-    const q = indexedDB.open('pearla', 1);
-    q.onupgradeneeded = () => q.result.createObjectStore('kv');
-    q.onsuccess = () => { db = q.result; r(); };
-    q.onerror = () => r();
-}
-catch (e) {
-    r();
-} });
+let idbBlocked = false;
+const idb = () => new Promise(r => {
+    let settled = false, blockedTimer = 0;
+    const finish = ok => {
+        if (settled)
+            return;
+        settled = true;
+        clearTimeout(blockedTimer);
+        r(ok);
+    };
+    try {
+        const q = indexedDB.open('pearla', 1);
+        q.onupgradeneeded = () => q.result.createObjectStore('kv');
+        q.onsuccess = () => {
+            /* 若逾時後請求才成功，避免留下未接管的資料庫連線。 */
+            if (settled) {
+                q.result.close();
+                return;
+            }
+            db = q.result;
+            db.onversionchange = () => {
+                db.close();
+                db = null;
+            };
+            finish(true);
+        };
+        q.onerror = () => finish(false);
+        q.onblocked = () => {
+            idbBlocked = true;
+            /* 舊分頁未關閉時升級可能永遠被阻擋；等待後交給啟動復原流程。 */
+            if (!blockedTimer)
+                blockedTimer = setTimeout(() => finish(false), 2500);
+        };
+    }
+    catch (e) {
+        finish(false);
+    }
+});
 let myRev = 0, saveWarnAt = 0, lastSaveErr = null;
 let loadFail = false, noSave = false, lastBak = 0, allowWipe = false;
 /* 資料份量：訊息數＋字卡數。用來防止「空白資料蓋掉有內容的資料」 */
@@ -316,7 +385,7 @@ function backfillUse(o) {
     });
 }
 const isMuted = () => !!(S && S.set && S.set.muted);
-const qtHtml = m => (m.q || m.qi) ? '<div class="qt' + (m.qi ? ' qti' : '') + '">' + (m.qi ? '<img class="qt-img" src="' + m.qi + '" alt="">' : '') + esc(m.q || '') + '</div>' : '';
+const qtHtml = m => (m.q || m.qi) ? '<div class="qt' + (m.qi ? ' qti' : '') + '">' + (m.qi ? '<img class="qt-img" src="' + imgSrc(m.qi) + '" alt="">' : '') + esc(m.q || '') + '</div>' : '';
 const isDnd = cid => { const c = S && S.contacts && S.contacts.find(x => x.id === cid); return !!(c && c.dnd); };
 const CMD = { on: 0, prob: 50, wall: 1, tmin: 1200, tmax: MOM_TMAX_DEF };
 const cmo = c => (c.ms = Object.assign({}, CMD, c.ms || {}));
@@ -335,7 +404,7 @@ const kc = c => c.kind || 'card';
 const INS = k => k === 'mem' || k === 'ext';
 const tabOn = k => k === kind || (k === 'insp' && INS(kind));
 const CTABS = [['card', '常用'], ['insp', '靈感拾取'], ['emoji', '表情包'], ['pat', '拍一拍'], ['kao', '顏文字'], ['other', '其他']];
-const egrid = c => { const l = S.cards.filter(k => k.cat === c.id); return l.length ? '<div class="eg">' + l.map(k => delMode ? `<div class="ec" data-a="cs" data-i="${k.id}"><img src="${k.img || ''}"><span class="ck ${selC.includes(k.id) ? 'on' : ''}" style="position:absolute;top:5px;left:5px"></span></div>` : `<div class="ec ${k.on ? '' : 'off'}"><img src="${k.img || ''}" data-a="ct" data-i="${k.id}"></div>`).join('') + '</div>' : '<div class="empty">還沒有表情包，點下方上傳圖片。</div>'; };
+const egrid = c => { const l = S.cards.filter(k => k.cat === c.id); return l.length ? '<div class="eg">' + l.map(k => delMode ? `<div class="ec" data-a="cs" data-i="${k.id}"><img src="${imgSrc(k.img)}"><span class="ck ${selC.includes(k.id) ? 'on' : ''}" style="position:absolute;top:5px;left:5px"></span></div>` : `<div class="ec ${k.on ? '' : 'off'}"><img src="${imgSrc(k.img)}" data-a="ct" data-i="${k.id}"></div>`).join('') + '</div>' : '<div class="empty">還沒有表情包，點下方上傳圖片。</div>'; };
 const mkS = p => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
 const MK = { star: mkS('<path d="m12 4.2 2.6 5.3 5.8.8-4.2 4 1 5.7-5.2-2.8-5.2 2.8 1-5.7-4.2-4 5.8-.8Z"/>'), fish: mkS('<path d="M3.6 12c3.2-3.8 7.4-4.4 10.4 0-3 4.4-7.2 3.8-10.4 0Z"/><path d="m14 12 4.4-3.2v6.4z"/><circle cx="7.2" cy="11.2" r=".7"/>'), pal: mkS('<path d="M12 3.4c4.8 0 8.5 3.2 8.5 6.9 0 3.2-2.7 4.4-4.9 4.6-1.7.2-2.8.8-2.8 2 0 1.2 1.1 1.6 1.1 2.7 0 .9-.9 1.4-2 1.4-4.7 0-8.4-3.5-8.4-8.2S7.2 3.4 12 3.4Z"/><circle cx="8.6" cy="8.2" r="1"/><circle cx="12.4" cy="6.6" r="1"/><circle cx="16.2" cy="8.7" r="1"/><circle cx="7.9" cy="12.8" r="1"/>'), heart: mkS('<path d="M12 19.5C5 14.8 4 10.4 6.4 8c1.8-1.7 4.3-1.1 5.6.7 1.3-1.8 3.8-2.4 5.6-.7 2.4 2.4 1.4 6.8-5.6 11.5Z"/>'), moon: mkS('<path d="M18.5 14.6A7.6 7.6 0 0 1 9.4 5.5 7.6 7.6 0 1 0 18.5 14.6Z"/>'), flower: mkS('<circle cx="12" cy="12" r="2"/><circle cx="12" cy="6.6" r="2.6"/><circle cx="17.3" cy="10.4" r="2.6"/><circle cx="15.3" cy="16.6" r="2.6"/><circle cx="8.7" cy="16.6" r="2.6"/><circle cx="6.7" cy="10.4" r="2.6"/>') };
 const MKN = { star: '星星', fish: '小魚', pal: '調色盤', heart: '愛心', moon: '月亮', flower: '小花' };
@@ -343,15 +412,15 @@ const KN = { card: '字卡', emoji: '表情包', pat: '拍一拍', kao: '顏文�
 let pScope = 's', mTab = 'interact', fiCb = null, fiMul = false;
 /* 訊息旁的小頭像：圖片只放進一次 CSS 變數，每則訊息只引用變數（原本每則訊息都內嵌一份完整圖片資料） */
 const avVar = {};
-const avh = (c, cl) => { const id = c.id || 'me', edit = cl.includes('msgav') ? '' : `data-a="avt" data-i="${id}"`; if (!c.av)
-    return `<div class="av ${id === 'me' ? 'me' : 'pl'} ${cl}" ${edit}>${id === 'me' ? esc(ini(c.name)) : '+'}</div>`; let bg = 'url(' + c.av + ')'; if (cl.includes('msgav') && String(c.av).length > 2000) {
+const avh = (c, cl) => { const id = c.id || 'me', edit = cl.includes('msgav') ? '' : `data-a="avt" data-i="${id}"`; if (!safeImageUrl(c.av))
+    return `<div class="av ${id === 'me' ? 'me' : 'pl'} ${cl}" ${edit}>${id === 'me' ? esc(ini(c.name)) : '+'}</div>`; let bg = 'url(\"' + imgU(safeImageUrl(c.av)) + '\")'; if (cl.includes('msgav') && String(c.av).length > 2000) {
     const k = '--av-' + String(id).replace(/[^\w-]/g, '_');
     if (avVar[k] !== c.av) {
         document.documentElement.style.setProperty(k, bg);
         avVar[k] = c.av;
     }
     bg = 'var(' + k + ')';
-} return `<div class="av ph ${cl}" ${edit} style="background-image:${bg}"></div>`; };
+} return `<div class="av ph ${cl}" ${edit} style="background-image:${esc(bg)}"></div>`; };
 /* 聊天室圖片：大張的內嵌圖片轉成暫存連結，同一張表情包重複出現時不再重複塞進畫面 */
 const IMGU = new Map();
 function imgU(u) { if (typeof u !== 'string' || u.length < 4000 || u.slice(0, 11) !== 'data:image/')
@@ -393,7 +462,9 @@ function impText(t) {
         return;
     }
     try {
-        S = mig(Object.assign(def(), o, { tags: o.tags }));
+        const next = mig(Object.assign(def(), o, { tags: o.tags }));
+        sanitizeStateImages(next);
+        S = next;
         allowWipe = true;
         save();
         allowWipe = false;
@@ -633,7 +704,7 @@ function patSheet() { const l = (pScope === 'm' ? S.cards.filter(k => { const g 
 let avScope = 'ta';
 function avSheet() {
     const me = avScope === 'me', ct = cur(), list = me ? (S.meAvs = S.meAvs || []) : (ct.avs = ct.avs || []), now = me ? S.meAv : ct.av;
-    chatSheet('<div class="chat-pop-cats"><button class="' + (me ? '' : 'on') + '" data-a="avsc" data-i="ta">他的頭像</button><button class="' + (me ? 'on' : '') + '" data-a="avsc" data-i="me">我的頭像</button></div><div class="av-grid">' + list.map((u, n) => '<div class="av-it' + (u === now ? ' on' : '') + '"><button type="button" class="av-pick" data-a="avuse" data-i="' + n + '"><img src="' + u + '" alt=""></button><button type="button" class="av-x" data-a="avdel" data-i="' + n + '" aria-label="刪除">✕</button></div>').join('') + '<button type="button" class="av-add" data-a="avadd" aria-label="新增備用頭像">＋</button></div>' + (list.length ? '' : '<p class="hint" style="margin:8px 2px 0;text-align:center">按「＋」添加圖片作為備用頭像，點一下就能直接換。</p>'));
+    chatSheet('<div class="chat-pop-cats"><button class="' + (me ? '' : 'on') + '" data-a="avsc" data-i="ta">他的頭像</button><button class="' + (me ? 'on' : '') + '" data-a="avsc" data-i="me">我的頭像</button></div><div class="av-grid">' + list.map((u, n) => '<div class="av-it' + (u === now ? ' on' : '') + '"><button type="button" class="av-pick" data-a="avuse" data-i="' + n + '"><img src="' + imgSrc(u) + '" alt=""></button><button type="button" class="av-x" data-a="avdel" data-i="' + n + '" aria-label="刪除">✕</button></div>').join('') + '<button type="button" class="av-add" data-a="avadd" aria-label="新增備用頭像">＋</button></div>' + (list.length ? '' : '<p class="hint" style="margin:8px 2px 0;text-align:center">按「＋」添加圖片作為備用頭像，點一下就能直接換。</p>'));
     $('#sh').classList.add('more');
 }
 const recEmoPush = id => { if (!id)
@@ -641,7 +712,7 @@ const recEmoPush = id => { if (!id)
 function emoSheet() {
     const rec = emoScope === 'recent', type = (emoScope === 'kao' || emoScope === 'kao-e') ? 'kao' : 'emoji', scopeKey = (emoScope === 'e' || emoScope === 'kao-e') ? 'e' : 's', l = rec ? (S.recEmo || []).map(id => S.cards.find(k => k.id === id)).filter(Boolean).slice(0, 20) : pool(type, S.cur).filter(k => { const g = S.cats.find(c => c.id === k.cat); return g && g.sc === scopeKey; });
     const tabs = [['s', '共用<br>表情包'], ['e', '他的專屬<br>表情包'], ['kao', '共用<br>顏文字'], ['kao-e', '他的專屬<br>顏文字']];
-    const cs = rec ? [] : S.cats.filter(g => l.some(k => k.cat === g.id)), item = k => '<button' + (k.img ? '' : ' class="ki"') + ' data-a="' + (k.img ? 'es' : 'ek') + '" data-i="' + k.id + '">' + (k.img ? '<img src="' + k.img + '">' : esc(k.text)) + '</button>';
+    const cs = rec ? [] : S.cats.filter(g => l.some(k => k.cat === g.id)), item = k => '<button' + (k.img ? '' : ' class="ki"') + ' data-a="' + (k.img ? 'es' : 'ek') + '" data-i="' + k.id + '">' + (k.img ? '<img src="' + imgSrc(k.img) + '">' : esc(k.text)) + '</button>';
     const cur1 = cs.find(g => g.id === emoCat) || cs[0];
     emoCat = cur1 ? cur1.id : null;
     const chips = cs.length > 1 ? '<div class="emo-cats">' + cs.map(g => '<button type="button" class="' + (g.id === emoCat ? 'on' : '') + '" data-a="ecsw" data-i="' + g.id + '">' + esc(g.name) + '</button>').join('') + '</div>' : '';

@@ -89,6 +89,7 @@ function xLoadImg(src) { return new Promise(r => { const im = new Image(); im.on
 /* 縮圖並內嵌：max＝最長邊像素；alpha＝保留透明（表情包）。回傳 {u,w,h}，失敗回傳 null */
 const xImgCache = new Map();
 async function xImg(src, max, alpha) {
+    src = safeImageUrl(src);
     if (!src)
         return null;
     const key = max + (alpha ? 'a' : 'p') + '|' + src;
@@ -154,7 +155,7 @@ async function xBuild() {
             if (k == null) {
                 k = 'k' + kmap.size;
                 kmap.set(r.u, k);
-                css.push('.' + k + '{background-image:url("' + r.u + '")}');
+                css.push('.' + k + '{background-image:url(\"' + esc(safeImageUrl(r.u)) + '\")}');
             }
             const s = Math.min(1, dispMax / Math.max(r.w, r.h));
             return '<div class="im ' + (cls || '') + ' ' + k + '" style="width:' + Math.round(r.w * s) + 'px;height:' + Math.round(r.h * s) + 'px"></div>';

@@ -2,7 +2,7 @@
 const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5"/></svg>';
 const PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19l-4 1zM14.5 6.5l3 3"/></svg>';
 const ltime = t => { const d = new Date(t); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + tm(t); };
-const limgs = L => (L.imgs || []).length ? '<div class="limgs">' + (L.imgs || []).map(u => '<img src="' + u + '">').join('') + '</div>' : '';
+const limgs = L => (L.imgs || []).length ? '<div class="limgs">' + (L.imgs || []).map(u => '<img src="' + imgSrc(u) + '">').join('') + '</div>' : '';
 function genLetter(cid) {
     const s = S.set, cards = cardPool(cid).filter(k => k.text);
     if (!cards.length)
@@ -395,7 +395,7 @@ function lcSheet() {
     if (!d)
         return;
     const ed = !!d.id;
-    sheet(ed ? '編輯信件' : '寫信給 ' + esc(cur().name), '<textarea id="lt" rows="8" placeholder="寫點什麼…">' + esc(d.x || '') + '</textarea>' + (d.imgs.length ? '<div class="lc-imgs">' + d.imgs.map((u, i) => '<span><img src="' + u + '" alt=""><button type="button" data-a="lcimgx" data-i="' + i + '" aria-label="移除表情包">×</button></span>').join('') + '</div>' : '') + '<div class="lc-row"><button type="button" class="ib lc-emo" data-a="lcemo" aria-label="表情">' + MI.face + '</button><span class="grow"></span></div><button class="btn s" data-a="lsend">' + (ed ? '儲存' : '寄出') + '</button><button class="btn" data-a="lcclose">取消</button>', 1);
+    sheet(ed ? '編輯信件' : '寫信給 ' + esc(cur().name), '<textarea id="lt" rows="8" placeholder="寫點什麼…">' + esc(d.x || '') + '</textarea>' + (d.imgs.length ? '<div class="lc-imgs">' + d.imgs.map((u, i) => '<span><img src="' + imgSrc(u) + '" alt=""><button type="button" data-a="lcimgx" data-i="' + i + '" aria-label="移除表情包">×</button></span>').join('') + '</div>' : '') + '<div class="lc-row"><button type="button" class="ib lc-emo" data-a="lcemo" aria-label="表情">' + MI.face + '</button><span class="grow"></span></div><button class="btn s" data-a="lsend">' + (ed ? '儲存' : '寄出') + '</button><button class="btn" data-a="lcclose">取消</button>', 1);
 }
 let lcE = { scope: 'e', cat: null };
 const LC_TABS = [['s', '共用<br>表情包', 'emoji', 's'], ['e', '他的專屬<br>表情包', 'emoji', 'e'], ['k', '共用<br>顏文字', 'kao', 's'], ['ke', '他的專屬<br>顏文字', 'kao', 'e']];
@@ -405,7 +405,7 @@ function lcEmoSheet() {
     const l = pool(t[2], S.cur).filter(k => { const g = S.cats.find(c => c.id === k.cat); return g && g.sc === t[3] && (t[2] === 'emoji' ? k.img : k.text); });
     const cs = S.cats.filter(g => l.some(k => k.cat === g.id)), cur1 = cs.find(g => g.id === lcE.cat) || cs[0];
     lcE.cat = cur1 ? cur1.id : null;
-    const item = k => '<button' + (k.img ? '' : ' class="ki"') + ' data-a="lcpick" data-i="' + k.id + '">' + (k.img ? '<img src="' + k.img + '">' : esc(k.text)) + '</button>';
+    const item = k => '<button' + (k.img ? '' : ' class="ki"') + ' data-a="lcpick" data-i="' + k.id + '">' + (k.img ? '<img src="' + imgSrc(k.img) + '">' : esc(k.text)) + '</button>';
     const chips = cs.length > 1 ? '<div class="emo-cats">' + cs.map(g => '<button type="button" class="' + (g.id === lcE.cat ? 'on' : '') + '" data-a="lccsw" data-i="' + g.id + '">' + esc(g.name) + '</button>').join('') + '</div>' : '';
     const body = cur1 ? '<div class="eg chat-eg' + (t[2] === 'kao' ? ' kao' : '') + '">' + l.filter(k => k.cat === cur1.id).map(item).join('') + '</div>' : '';
     chatSheet('<div class="emo-sticky"><div class="chat-pop-cats">' + LC_TABS.map(([k, n]) => '<button class="' + (lcE.scope === k ? 'on' : '') + '" data-a="lcsw" data-i="' + k + '">' + n + '</button>').join('') + '</div>' + (l.length ? chips : '') + '</div>' + (l.length ? body : '<div class="empty">這裡還沒有內容。<br>到「字卡」頁新增。</div>') + '<button class="btn" data-a="lcback" style="margin-top:10px">返回</button>');

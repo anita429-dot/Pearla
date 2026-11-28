@@ -16,7 +16,7 @@
     if (loadFail || !db) {
         noSave = true;
         setTimeout(() => { try {
-            toast('⚠ 讀不到儲存的資料（可能是無痕模式或瀏覽器暫時出錯）。本次不會存檔，請完全關閉程式後重開', 8000);
+            toast(idbBlocked ? '⚠ 資料庫被其他分頁或舊版程式阻擋。本次不會存檔，請關閉其他 Pearla 分頁後重新開啟' : '⚠ 讀不到儲存的資料（可能是無痕模式或瀏覽器暫時出錯）。本次不會存檔，請完全關閉程式後重開', 8000);
         }
         catch (e) { } }, 1500);
     }
@@ -221,9 +221,6 @@
         row.querySelectorAll('[data-t3]').forEach(x => { const p = x.dataset.p; x.value = p === 'h' ? Math.floor(T / 3600) : p === 'm' ? (hasH ? Math.floor(T % 3600 / 60) : Math.floor(T / 60)) : T % 60; });
         save();
     } });
-    ['gesturestart', 'gesturechange'].forEach(g => document.addEventListener(g, e => e.preventDefault()));
-    document.addEventListener('touchmove', e => { if (e.touches.length > 1)
-        e.preventDefault(); }, { passive: false });
     statusTick();
     dailyTick();
     save();
