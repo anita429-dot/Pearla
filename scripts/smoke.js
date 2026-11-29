@@ -7,9 +7,41 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..', 'public');
-const chromium = process.env.CHROMIUM || '/usr/bin/chromium';
-if (!fs.existsSync(chromium)) {
-  console.error(`找不到 Chromium：${chromium}`);
+/* 自動尋找 Chromium／Chrome／Edge：先看環境變數 CHROMIUM，再依序找常見安裝位置與 Playwright 快取。 */
+function findChromium() {
+  const home = process.env.HOME || process.env.USERPROFILE || '';
+  const env = process.env;
+  const candidates = [
+    env.CHROMIUM,
+    env.CHROME_BIN,
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/snap/bin/chromium',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    env.PROGRAMFILES && path.join(env.PROGRAMFILES, 'Google/Chrome/Application/chrome.exe'),
+    env['PROGRAMFILES(X86)'] && path.join(env['PROGRAMFILES(X86)'], 'Google/Chrome/Application/chrome.exe'),
+    env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Google/Chrome/Application/chrome.exe'),
+    env.PROGRAMFILES && path.join(env.PROGRAMFILES, 'Microsoft/Edge/Application/msedge.exe'),
+    env['PROGRAMFILES(X86)'] && path.join(env['PROGRAMFILES(X86)'], 'Microsoft/Edge/Application/msedge.exe'),
+  ].filter(Boolean);
+  for (const c of candidates) if (fs.existsSync(c)) return c;
+  // Playwright 下載的 Chromium：<快取資料夾>/chromium-<版本>/chrome-linux64、chrome-mac、chrome-win 等子資料夾
+  const caches = [env.PLAYWRIGHT_BROWSERS_PATH, home && path.join(home, '.cache/ms-playwright'), home && path.join(home, 'Library/Caches/ms-playwright'), env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'ms-playwright')].filter(Boolean);
+  const rels = ['chrome-linux64/chrome', 'chrome-linux/chrome', 'chrome-mac/Chromium.app/Contents/MacOS/Chromium', 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing', 'chrome-win/chrome.exe', 'chrome-win64/chrome.exe'];
+  for (const dir of caches) {
+    let names = [];
+    try { names = fs.readdirSync(dir).filter(n => /^chromium-\d+$/.test(n)).sort().reverse(); } catch (e) { /* 沒有這個資料夾 */ }
+    for (const n of names) for (const r of rels) { const f = path.join(dir, n, r); if (fs.existsSync(f)) return f; }
+  }
+  return null;
+}
+const chromium = findChromium();
+if (!chromium) {
+  console.error('找不到 Chromium／Chrome／Edge。請安裝其中一個，或用環境變數 CHROMIUM 指定執行檔路徑，例如：CHROMIUM="/path/to/chrome" npm run smoke');
   process.exit(1);
 }
 
