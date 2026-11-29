@@ -391,7 +391,7 @@ function applyAutoInk() {
         clr();
         return;
     }
-    const bi = (S.bgs && S.bgs[tab]) || S.bgAll || '', col = bgCol();
+    const bi = safeImageUrl((S.bgs && S.bgs[tab]) || S.bgAll || ''), col = bgCol();
     if (!bi && !col) {
         clr();
         return;
@@ -439,7 +439,7 @@ function render() {
     const v = $('#v');
     v.className = (tab === 'chat' || (tab === 'home' && grpRoom)) ? 'chat' : tab === 'cards' ? 'cards-view' : '';
     {
-        const bi = (S.bgs && S.bgs[tab]) || S.bgAll || '', bg = bi ? 'url(' + bi + ')' : '';
+        const bi = safeImageUrl((S.bgs && S.bgs[tab]) || S.bgAll || ''), bg = bi ? 'url("' + bi + '")' : '';
         if (bi)
             document.documentElement.style.setProperty('--tbi', 'url("' + bi + '")');
         else

@@ -70,10 +70,29 @@ const idb = () => new Promise(r => {
                 q.result.close();
                 return;
             }
-            db = q.result;
-            db.onversionchange = () => {
-                db.close();
-                db = null;
+            const conn = q.result;
+            db = conn;
+            conn.onversionchange = () => {
+                /* 其他分頁要升級資料庫：先讓路，再嘗試重新連線；連不上就明確提醒，不再靜默停止存檔 */
+                try {
+                    conn.close();
+                }
+                catch (e) { }
+                if (db === conn)
+                    db = null;
+                setTimeout(async () => {
+                    try {
+                        if (!db)
+                            await idb();
+                    }
+                    catch (e) { }
+                    if (!db && typeof toast === 'function') {
+                        try {
+                            toast('⚠ 資料庫連線已中斷，目前的修改不會存檔。請先到「設置→數據」備份，再關閉其他 Pearla 分頁並重新開啟', 8000);
+                        }
+                        catch (e) { }
+                    }
+                }, 300);
             };
             finish(true);
         };
