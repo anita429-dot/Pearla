@@ -358,3 +358,101 @@
   /* 平常也定期更新，確保記的是最新位置 */
   setInterval(function () { if (!looping && box()) capture(); }, 1500);
 })();
+
+/* ── iOS 防自動放大（保險）：只要有欄位取得焦點，就暫時鎖住縮放比例；離開欄位後恢復，仍可雙指縮放。
+   即使有欄位漏改字級，也不會在點擊時被放大，收起鍵盤後聊天室位置才不會跑掉。 */
+(function () {
+  var ua = navigator.userAgent || '';
+  var ios = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!ios) return;
+  var meta = document.querySelector('meta[name=viewport]');
+  if (!meta) return;
+  var base = meta.getAttribute('content') || '';
+  function isField(t) {
+    return !!(t && t.matches && t.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=button]),textarea,select,[contenteditable=""],[contenteditable="true"]'));
+  }
+  document.addEventListener('focusin', function (e) {
+    if (isField(e.target)) meta.setAttribute('content', base + ', maximum-scale=1');
+  });
+  document.addEventListener('focusout', function () {
+    setTimeout(function () {
+      if (!isField(document.activeElement)) meta.setAttribute('content', base);
+    }, 350);
+  });
+})();
+
+/* ── 發送後輸入框縮回一行 ──
+   程式用 value = '' 清空輸入框不會觸發 input 事件，輸入框會停在多行高度。
+   送出、點按、按鍵之後，檢查內容是否變短，變短就重新量高度。 */
+(function () {
+  function refitShrunk() {
+    document.querySelectorAll('textarea.sl').forEach(function (t) {
+      if (!t.isConnected) return;
+      var shrunk = t.value.length < (t._ll || 0) || (!t.value && t.clientHeight > 0 && t._h && t.scrollHeight > 0);
+      if (!shrunk) return;
+      t.style.height = 'auto';
+      var h = t.scrollHeight, cs = getComputedStyle(t);
+      var bw = cs.boxSizing === 'border-box' ? (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0) : 0;
+      if (h) { t.style.height = (h + bw) + 'px'; t._h = h + bw; t._bw = bw; t._w = t.clientWidth; }
+      t._ll = t.value.length;
+    });
+  }
+  function later() { [0, 60, 250].forEach(function (ms) { setTimeout(refitShrunk, ms); }); }
+  ['submit', 'click', 'keyup', 'change'].forEach(function (ev) { document.addEventListener(ev, later, true); });
+})();
+
+/* ── 擋掉頁面橫向位移 ──
+   鍵盤升降、欄位取得焦點時，瀏覽器可能把頁面或捲動容器往左右推。
+   沒有被使用者雙指放大時，就把橫向捲動位置歸零。 */
+(function () {
+  var vv = window.visualViewport;
+  function snapX() {
+    if (vv && vv.scale > 1.02) return;
+    var se = document.scrollingElement || document.documentElement;
+    if (window.scrollX || (se && se.scrollLeft)) window.scrollTo(0, window.scrollY || 0);
+    ['v', 'cl', 'app', 'f'].forEach(function (id) {
+      var e = document.getElementById(id);
+      if (e && e.scrollLeft) e.scrollLeft = 0;
+    });
+  }
+  addEventListener('scroll', snapX, { passive: true });
+  document.addEventListener('scroll', function (e) {
+    var t = e.target;
+    if (t && t.id && (t.id === 'v' || t.id === 'cl' || t.id === 'app') && t.scrollLeft) t.scrollLeft = 0;
+  }, true);
+  if (vv) { vv.addEventListener('scroll', snapX); vv.addEventListener('resize', snapX); }
+  document.addEventListener('focusout', function () { [0, 200, 600].forEach(function (ms) { setTimeout(snapX, ms); }); });
+  document.addEventListener('submit', function () { [0, 200, 600].forEach(function (ms) { setTimeout(snapX, ms); }); }, true);
+})();
+
+/* ── 梅花易數「所問之事」「備注」等 .mh-in 多行輸入框：依內容自動長高 ──
+   原本寫死 48px／76px 且 overflow 隱藏：一行字就被切到、多行內容看不到也捲不到。 */
+(function () {
+  var SEL = 'textarea.mh-in';
+  function grow(t) {
+    if (!t || !t.isConnected) return;
+    t.style.height = 'auto';
+    var cs = getComputedStyle(t);
+    var bw = cs.boxSizing === 'border-box' ? (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0) : 0;
+    var h = t.scrollHeight + bw;
+    if (!t.scrollHeight) return;
+    var cap = Math.round(innerHeight * 0.4);
+    t.style.overflowY = h > cap ? 'auto' : 'hidden';
+    t.style.height = Math.min(h, cap) + 'px';
+  }
+  function all() { document.querySelectorAll(SEL).forEach(grow); }
+  function soon() { [0, 60, 250].forEach(function (ms) { setTimeout(all, ms); }); }
+  document.addEventListener('input', function (e) { if (e.target.matches && e.target.matches(SEL)) grow(e.target); }, true);
+  document.addEventListener('focusin', function (e) { if (e.target.matches && e.target.matches(SEL)) grow(e.target); });
+  ['click', 'change'].forEach(function (ev) { document.addEventListener(ev, soon, true); });
+  new MutationObserver(function (recs) {
+    var hit = false;
+    recs.forEach(function (r) {
+      r.addedNodes.forEach(function (n) {
+        if (n.nodeType === 1 && ((n.matches && n.matches(SEL)) || (n.querySelector && n.querySelector(SEL)))) hit = true;
+      });
+    });
+    if (hit) { requestAnimationFrame(all); setTimeout(all, 150); setTimeout(all, 500); }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  addEventListener('resize', all);
+})();
