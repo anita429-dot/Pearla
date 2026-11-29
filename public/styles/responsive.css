@@ -49,12 +49,13 @@ svg {
   max-width: 100%;
 }
 
+/* 只繼承字型家族；不能用 font: inherit 簡寫，它會把字級也重設，讓所有輸入框、下拉選單失去 --fz 字體放大 */
 input,
 textarea,
 select,
 button {
   max-width: 100%;
-  font: inherit;
+  font-family: inherit;
 }
 
 input,
@@ -76,17 +77,15 @@ code,
 }
 
 @media (max-width: 600px) {
-  :root {
-    --fz: 1.12;
-  }
-
   #app {
     max-width: 460px;
   }
 
+  /* 內容區內距必須維持 16px：主頁分頁列、朋友圈/紀念日等黏頂標題列、字卡頂欄、
+     底部操作列都用 -16px 負邊距貼齊邊緣，內距一改小就會讓頁面比螢幕寬、左右晃動。 */
   #v {
-    padding: 12px 12px 10px;
-    padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+    padding: 16px 16px 12px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
   }
 
   .grid {
@@ -112,24 +111,15 @@ code,
     padding-bottom: max(2px, env(safe-area-inset-bottom, 0px));
   }
 
+  /* 導航圖示沿用原本各主題設定的尺寸（每張圖視覺重量不同，原設計刻意大小有別）；
+     這裡只確保點擊範圍夠大，且圖片不會因全域 max-width:100% 被壓扁。 */
   .tab {
-    flex: 1 1 0;
-    min-width: 0;
     min-height: 44px;
-    padding-inline: 2px;
   }
 
-  .tab img,
-  .tab[data-t="home"] img,
-  .tab[data-t="cards"] img,
-  .tab[data-t="contacts"] img {
-    width: clamp(34px, 10vw, 42px);
-    height: clamp(34px, 10vw, 42px);
-  }
-
-  .tab[data-t="chat"] img {
-    width: clamp(40px, 12vw, 48px);
-    height: clamp(40px, 12vw, 48px);
+  .tab img {
+    max-width: none;
+    flex: none;
   }
 
   .ph2 {
@@ -299,10 +289,6 @@ code,
     padding-inline: 10px;
   }
 
-  .pf-k {
-    max-width: 9em;
-  }
-
   .pf-sum {
     min-width: 0;
     overflow-wrap: anywhere;
@@ -327,14 +313,6 @@ code,
 }
 
 @media (max-width: 380px) {
-  :root {
-    --fz: 1.04;
-  }
-
-  #v {
-    padding-inline: 10px;
-  }
-
   .card {
     padding: 10px;
     border-radius: 15px;
@@ -365,11 +343,6 @@ code,
 
   .kitchen-recipes {
     grid-template-columns: 1fr;
-  }
-
-  .pf-k {
-    flex-basis: 6.5em;
-    max-width: 6.5em;
   }
 
   .mom-head > .av.big {
@@ -428,4 +401,50 @@ code,
   #app {
     width: min(100%, 460px);
   }
+}
+
+/* iOS Safari：輸入欄位字級小於 16px 時，點擊會自動放大畫面，收起鍵盤後也不會縮回。
+   觸控裝置上，所有可輸入欄位至少 16px（桌機不受影響）。 */
+@media (pointer: coarse) {
+  select,
+  .lt .rp textarea,
+  .cal2-in,
+  .an-f input,
+  .an-f textarea,
+  .an-f textarea.sl,
+  .mom-head .mom-sig input,
+  .mom-head .mom-sig textarea.sl,
+  #f textarea.sl,
+  .pf-item textarea,
+  .pf-hl,
+  .pf-ta textarea,
+  .pf-fuadd textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* 橫向不可捲動：聊天室與主內容區（內部的橫向滑動元件如分頁列、貼圖列不受影響） */
+#v,
+#cl {
+  overflow-x: hidden;
+}
+
+/* 短標籤不要被折成「功能說／明」「清／除」這種單字換行；分頁按鈕依字數分配寬度，換行時左右平均 */
+.pill,
+[data-a="dclr"] {
+  white-space: nowrap;
+  flex: none;
+}
+
+.seg button {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-wrap: balance;
+}
+
+/* 塗鴉頁分頁：5 個等寬分頁在窄螢幕放不下「過往畫布」，字會壓到隔壁；改依字數分配寬度 */
+.dd-top .stabs .stab {
+  flex: 1 1 auto;
+  white-space: nowrap;
+  padding-inline: 6px;
 }
