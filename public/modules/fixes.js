@@ -61,7 +61,24 @@
         t.rows = 1;
         t.classList.add('sl');
         t.value = (i.getAttribute('value') != null ? i.getAttribute('value') : i.value) || '';
+        /* 換掉的這個輸入框如果正拿著焦點（例如剛重畫完立刻 focus），新的文字框要接手焦點與游標，
+           不然鍵盤會收起、版面跳動 */
+        var had = document.activeElement === i, s0 = 0, s1 = 0;
+        if (had) {
+            try {
+                s0 = i.selectionStart;
+                s1 = i.selectionEnd;
+            }
+            catch (x) { }
+        }
         i.replaceWith(t);
+        if (had) {
+            try {
+                t.focus({ preventScroll: true });
+                t.setSelectionRange(s0 == null ? t.value.length : s0, s1 == null ? t.value.length : s1);
+            }
+            catch (x) { }
+        }
         if (ro)
             ro.observe(t);
         requestAnimationFrame(function () { fit(t, 1); });
@@ -118,7 +135,7 @@
             return;
         var full = Math.max(0, innerHeight - vv.height), kb = Math.max(0, full - vv.offsetTop);
         var open = full > 100 && (vv.scale || 1) < 1.05;
-        var ae = document.activeElement, inF = !!(ae && ae.closest && ae.closest('#f')), kc = inF && (open || chatFocus);
+        var ae = document.activeElement, inF = !!(ae && ae.closest && (ae.closest('#f') || (ae.closest('#v') && isField(ae)))), kc = inF && (open || chatFocus);
         if (kc && !open) {
             root.style.setProperty('--vvt', Math.max(0, vv.offsetTop || 0) + 'px');
             root.style.setProperty('--vvh', vv.height + 'px');
@@ -185,12 +202,12 @@
         if (!isField(e.target))
             return;
         /* 點到聊天室輸入框：不等鍵盤量測，立刻收起導覽列，讓輸入框直接貼在鍵盤上方 */
-        chatFocus = !!(e.target.closest && e.target.closest('#f')) && !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
+        chatFocus = !!(e.target.closest && (e.target.closest('#f') || e.target.closest('#v'))) && !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
         kbVars._k = null;
         kbVars();
         [120, 350, 700, 1000].forEach(function (ms) { setTimeout(function () { kbVars(); reveal(); }, ms); });
     });
-    document.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; if (!(a && a.closest && a.closest('#f')))
+    document.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; if (!(a && a.closest && (a.closest('#f') || (a.closest('#v') && isField(a)))))
         chatFocus = false; if (!isField(a)) {
         kbVars._k = null;
         kbVars();
@@ -301,9 +318,10 @@
    原理：隨時記住「貼著輸入框上緣的那條訊息」和它離上緣的距離；版面一變（鍵盤、導覽列收放），
    就在動畫期間每一幀把捲動位置補回去，讓那條訊息維持在輸入框上方原本的位置。 */
 (function () {
-  var anc = null, until = 0, looping = false;
+  var anc = null, until = 0, looping = false, capAt = 0;
   function box() { return document.getElementById('cl'); }
   function capture() {
+    capAt = Date.now();
     var c = box(); if (!c || !c.children.length) { anc = null; return; }
     var cr = c.getBoundingClientRect(), k = c.children, i, r, bot = c.scrollHeight - c.scrollTop - c.clientHeight < 6;
     for (i = k.length - 1; i >= 0; i--) {
@@ -332,7 +350,7 @@
   }
   function run(ms) {
     if (!box()) return;
-    if (!looping) { if (Date.now() >= until) capture(); looping = true; until = Date.now() + ms; requestAnimationFrame(loop); }
+    if (!looping) { /* 剛在「點下輸入框」那一刻記過位置就沿用：focus 時導覽列已經收掉、版面已變，這時再記會記到偏掉的位置 */ if (Date.now() >= until && Date.now() - capAt > 700) capture(); looping = true; until = Date.now() + ms; requestAnimationFrame(loop); }
     else until = Math.max(until, Date.now() + ms);
   }
   document.addEventListener('scroll', function (e) {
@@ -455,4 +473,122 @@
     if (hit) { requestAnimationFrame(all); setTimeout(all, 150); setTimeout(all, 500); }
   }).observe(document.documentElement, { childList: true, subtree: true });
   addEventListener('resize', all);
+})();
+
+/* ── 霧海背景視差：依主頁分頁列的捲動位置（0＝第 1 頁、1＝最後一頁）更新 --bgp ── */
+(function () {
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, raf = 0, last = '';
+  function apply() {
+    raf = 0;
+    if (reduce) return;
+    var p = document.querySelector('#v .pager'), app = document.getElementById('app');
+    if (!p || !app) return;
+    var max = p.scrollWidth - p.clientWidth, v = max > 0 ? Math.max(0, Math.min(1, p.scrollLeft / max)) : 0;
+    v = v.toFixed(3);
+    if (v !== last) { last = v; app.style.setProperty('--bgp', v); }
+  }
+  function soon() { if (!raf) raf = requestAnimationFrame(apply); }
+  document.addEventListener('scroll', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('pager')) soon(); }, true);
+  var host = document.getElementById('v') || document.body;
+  new MutationObserver(soon).observe(host, { childList: true });
+  soon();
+})();
+
+/* ── 輸入框旁的表情／送出鍵不搶走輸入框的焦點 ──
+   點這些鍵時輸入框不失焦 → 鍵盤不會收起再升起 → 版面不跳。（朋友圈留言列、信箱回信框） */
+document.addEventListener('mousedown', function (e) {
+  var b = e.target.closest && e.target.closest('.mom-crow button, .mom-cbox button, .rp .lc-row button, .rp .lc-imgs button, #f button, #sh.chat-pop button');
+  var a = document.activeElement;
+  if (b && a && ((a.classList && a.classList.contains('mom-cin')) || a.id === 'lrt' || a.id === 'in')) e.preventDefault();
+});
+/* 聊天室：鍵盤開著時點表情／更多／送出鍵，或點浮窗裡的表情，輸入框都不失焦，鍵盤不會收起 */
+document.addEventListener('touchstart', function (e) {
+  var a = document.activeElement;
+  if (!a || a.id !== 'in') return;
+  var b = e.target.closest && e.target.closest('#f button[data-a="emo"], #f button[data-a="more"], #sh.chat-pop .emo-cats button, #sh.chat-pop .chat-pop-cats button');
+  if (b) { a.__keepKb = Date.now(); }
+}, { passive: true });
+document.addEventListener('focusout', function (e) {
+  var a = e.target;
+  if (a && a.id === 'in' && a.__keepKb && Date.now() - a.__keepKb < 400 && (!e.relatedTarget || e.relatedTarget === document.body)) {
+    a.__keepKb = 0;
+    setTimeout(function () { try { a.focus({ preventScroll: true }); } catch (x) { } }, 0);
+  }
+}, true);
+
+/* ── 收起鍵盤後，整個頁面（視窗）的捲動位置歸零 ──
+   iOS 升起鍵盤時可能把頁面往上頂，收起後沒有自動回去，整個畫面（聊天記錄、導覽列）就會停在偏上的位置。 */
+(function () {
+  var vv = window.visualViewport;
+  function typing() {
+    var a = document.activeElement;
+    return !!(a && a.matches && a.matches('input,textarea,[contenteditable=""],[contenteditable="true"]'));
+  }
+  function snapY() {
+    if (typing()) return;
+    if (vv && vv.scale > 1.02) return;
+    var de = document.documentElement, b = document.body;
+    if (window.scrollY || de.scrollTop || (b && b.scrollTop)) {
+      window.scrollTo(0, 0);
+      de.scrollTop = 0;
+      if (b) b.scrollTop = 0;
+    }
+  }
+  document.addEventListener('focusout', function () { [0, 150, 400, 800, 1300].forEach(function (ms) { setTimeout(snapY, ms); }); });
+  if (vv) { vv.addEventListener('resize', function () { setTimeout(snapY, 50); }); vv.addEventListener('scroll', function () { setTimeout(snapY, 50); }); }
+})();
+
+/* ── 鍵盤診斷（預設關閉）：網址加 ?kbdebug=1 會在畫面左上角顯示可視區域、捲動位置等數字，
+   回報「鍵盤升起／收起後位置不對」時，截這個畫面最有用。 ── */
+(function () {
+  if (!/[?&]kbdebug=1/.test(location.search)) return;
+  var d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:4px;top:calc(env(safe-area-inset-top,0px) + 4px);z-index:99999;background:#000c;color:#0f0;font:11px/1.35 monospace;padding:4px 6px;border-radius:6px;pointer-events:none;white-space:pre';
+  document.body.appendChild(d);
+  function tick() {
+    var v = window.visualViewport, c = document.getElementById('cl'), a = document.getElementById('app'), r = a && a.getBoundingClientRect();
+    d.textContent = 'inner ' + innerWidth + 'x' + innerHeight + '  scrollY ' + Math.round(scrollY) + '\n' +
+      'vv ' + (v ? Math.round(v.width) + 'x' + Math.round(v.height) + ' top ' + Math.round(v.offsetTop) + ' sc ' + (v.scale || 1).toFixed(2) : '-') + '\n' +
+      'app top ' + (r ? Math.round(r.top) : '-') + ' h ' + (r ? Math.round(r.height) : '-') + '\n' +
+      'cl st ' + (c ? Math.round(c.scrollTop) + ' gap ' + Math.round(c.scrollHeight - c.scrollTop - c.clientHeight) : '-') + '\n' +
+      document.documentElement.className;
+    requestAnimationFrame(tick);
+  }
+  tick();
+})();
+
+/* ── 數字輸入框：多指同時點按時，照常輸入 ──
+   以前在數字框上偵測到三指以上就 preventDefault，iOS 會把「整次觸碰」取消，同時按幾個數字就會漏字／亂序。
+   現在完全不攔截、不取消任何觸碰，按到什麼數字就照順序輸入什麼數字。
+   只保留：1. 擋掉「還原／重做」的輸入動作（三指左右滑、搖一搖走這個）　2. 數字框不顯示長按的拷貝選單 */
+(function () {
+  function isNum(el) {
+    if (!el || el.tagName !== 'INPUT') return false;
+    var ty = (el.getAttribute('type') || '').toLowerCase(), im = (el.getAttribute('inputmode') || '').toLowerCase();
+    return ty === 'number' || ty === 'tel' || im === 'numeric' || im === 'decimal' || im === 'tel';
+  }
+  function onNumField(e) {
+    var a = document.activeElement, t = e.target;
+    return isNum(a) || isNum(t) || !!(t && t.closest && isNum(t.closest('input')));
+  }
+  document.addEventListener('gesturestart', function (e) { if (onNumField(e) && e.cancelable) e.preventDefault(); }, true);
+  document.addEventListener('beforeinput', function (e) {
+    if ((e.inputType === 'historyUndo' || e.inputType === 'historyRedo') && isNum(e.target)) e.preventDefault();
+  }, true);
+  var st = document.createElement('style');
+  st.textContent = 'input[type="number"],input[inputmode="numeric"],input[inputmode="decimal"],input[type="tel"]{-webkit-touch-callout:none;touch-action:manipulation}';
+  document.head.appendChild(st);
+})();
+
+/* ── 禁止手動縮放（畫面仍會自適應螢幕／橫豎屏）──
+   viewport 已設 maximum-scale=1, user-scalable=no；但 iOS Safari 會忽略它，所以再擋：
+   1) gesturestart／gesturechange／gestureend（iOS 的雙指縮放手勢）
+   2) 兩根手指以上的 touchmove（其他瀏覽器的雙指縮放）
+   3) ctrl／⌘＋滾輪（桌機觸控板雙指縮放、ctrl＋滾輪）
+   雙擊放大由 touch-action（見 responsive.css 最後一段）擋掉。 */
+(function () {
+    var stop = function (e) { if (e.cancelable) e.preventDefault(); };
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { document.addEventListener(t, stop, { passive: false }); });
+    document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) stop(e); }, { passive: false });
+    document.addEventListener('wheel', function (e) { if (e.ctrlKey || e.metaKey) stop(e); }, { passive: false });
 })();

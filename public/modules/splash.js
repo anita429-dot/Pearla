@@ -876,7 +876,76 @@
             }
         };
     }
-    var SPM = { fog: makeFog, clay: makeClay, moon: makeMoon, pixel: makePixel, cat: makeCat };
+    /* 霧海開場動畫（水波版）：霧海背景圖 + WebGL 折射水波。
+       一個看不見的點沿 ∞ 形路徑慢慢游，沿路留下一圈圈小水波；手指／滑鼠滑過或點一下也會生成水波。
+       不支援 WebGL 時，makeFogAuto 會退回原本的小魚＋珍珠動畫（makeFog）。 */
+    function makeFogRipple() {
+        const q = s => document.querySelector(s);
+        const splash = q('#splash'), cv = q('#sp-c'), title = q('#sp-title'), stEl = q('#sp-status');
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const water = document.createElement('div');
+        water.id = 'sp-water';
+        splash.insertBefore(water, splash.firstChild);
+        let rip;
+        try {
+            rip = new Ripples(water, { imageUrl: 'assets/glass/bg-sea.webp', resolution: 256, perturbance: 0.03, interactive: true, tap: true, crossOrigin: '', maxRipples: 220 });
+        }
+        catch (e) { rip = null; }
+        if (!rip || !rip.inited) {
+            water.remove();
+            throw new Error('ripples unavailable');
+        }
+        cv.style.display = 'none';
+        let W, H, S, cx, cy, t0, raf, done = false, MIN_MS = 1800, acc = 0, prev = null, dropped = false;
+        const MIN_SPACING = 26;
+        function resize() {
+            W = splash.clientWidth; H = splash.clientHeight; S = Math.min(W * .4, H * .5); cx = W / 2; cy = H * .48;
+            title.style.fontSize = (S * .28) + 'px';
+            rip.set('maxRadius', Math.max(58, Math.min(95, S * .55)));
+        }
+        addEventListener('resize', resize);
+        resize();
+        function pos(t) {
+            const u = t * (reduce ? .4 : .7), su = Math.sin(u), cu = Math.cos(u), d = 1 + su * su;
+            return [cx + S * cu / d, cy + S * .85 * su * cu / d];
+        }
+        function loop(now) {
+            const t = (now - t0) / 1000;
+            if (!dropped && t > .25) { dropped = true; rip.spawn(cx, cy, 0); }
+            const p = pos(t);
+            if (prev) {
+                acc += Math.hypot(p[0] - prev[0], p[1] - prev[1]);
+                while (acc >= MIN_SPACING) { acc -= MIN_SPACING; rip.spawn(p[0], p[1], .12); }
+            }
+            prev = p;
+            raf = requestAnimationFrame(loop);
+        }
+        const PearlaSplash = {
+            start() { done = false; splash.classList.remove('out'); splash.style.display = ''; resize(); acc = 0; prev = null; dropped = false; stEl.classList.remove('ok'); t0 = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); },
+            finish() {
+                if (done)
+                    return;
+                done = true;
+                const wait = Math.max(0, MIN_MS - (performance.now() - t0));
+                setTimeout(() => { stEl.classList.add('ok'); setTimeout(() => { splash.classList.add('out'); setTimeout(() => { if (done) {
+                    cancelAnimationFrame(raf);
+                    removeEventListener('resize', resize);
+                    rip.dispose();
+                    water.remove();
+                    splash.style.display = 'none';
+                } }, 750); }, 500); }, wait);
+            }
+        };
+        return PearlaSplash;
+    }
+    function makeFogAuto() {
+        if (window.Ripples && Ripples.supported) {
+            try { return makeFogRipple(); }
+            catch (e) { }
+        }
+        return makeFog();
+    }
+    var SPM = { fog: makeFogAuto, clay: makeClay, moon: makeMoon, pixel: makePixel, cat: makeCat };
     var sp = SPM[document.documentElement.dataset.sp] || makeClay;
     try {
         window.PearlaSplash = sp();

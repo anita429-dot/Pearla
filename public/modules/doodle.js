@@ -427,7 +427,7 @@
     }
     function svgOf(rec, id) {
         return '<svg class="dd-svg" ' + (id ? 'data-live="1" data-id="' + esc(rec.id) + '" data-n="' + rec.shapes.length + '" ' : '') + 'viewBox="0 0 ' + rec.w + ' ' + rec.h + '" style="aspect-ratio:' + rec.w + '/' + rec.h + '" xmlns="http://www.w3.org/2000/svg">'
-            + '<rect width="' + rec.w + '" height="' + rec.h + '" fill="#fffefb"/>' + rec.shapes.map(s => shapeSvg(s)).join('') + '</svg>';
+            + rec.shapes.map(s => shapeSvg(s)).join('') + '</svg>';
     }
     const when = t => { const d = new Date(t); return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
     function statusText() {
