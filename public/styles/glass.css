@@ -2,7 +2,7 @@
 /* ── 主題：霧海（霧面玻璃，只改顏色與質感，不動版面） ── */
 :root[data-theme=glass]{--bs:solid;--ink:#ffffff;--soft:#ffffffd1;--tsh:#3b4a66b8;--line:#ffffff47;--lav:#7fa1cc;--bg:#e8eff8;--card:#ffffff29;--bub:#ffffff40;--me:#bcd4f066;--pk:#9db9de}
 [data-theme=glass] body{background:#7f86a8;text-shadow:0 1px 6px var(--tsh)}
-[data-theme=glass] #app{background:url(../assets/glass/bg-dusk.webp) center/cover no-repeat,radial-gradient(ellipse 70% 9% at 22% 10%,#ffffff70,transparent 70%),radial-gradient(ellipse 60% 7% at 80% 17%,#ffffff5c,transparent 70%),radial-gradient(ellipse 80% 8% at 40% 27%,#ffffff45,transparent 70%),linear-gradient(180deg,#8497b3 0%,#a9b9cf 20%,#cdd9e7 38%,#dbe5ef 40%,#8aa2c0 41%,#7c95b5 56%,#9db3cd 78%,#cfdbe8 100%)}
+[data-theme=glass] #app{background:url(../assets/glass/bg-sea.webp) center/cover no-repeat,radial-gradient(ellipse 70% 9% at 22% 10%,#ffffff70,transparent 70%),radial-gradient(ellipse 60% 7% at 80% 17%,#ffffff5c,transparent 70%),radial-gradient(ellipse 80% 8% at 40% 27%,#ffffff45,transparent 70%),linear-gradient(180deg,#8497b3 0%,#a9b9cf 20%,#cdd9e7 38%,#dbe5ef 40%,#8aa2c0 41%,#7c95b5 56%,#9db3cd 78%,#cfdbe8 100%)}
 [data-theme=glass] .card,[data-theme=glass] .tabs,[data-theme=glass] .row,[data-theme=glass] .seg,[data-theme=glass] .tile,[data-theme=glass] .btn:not(.s),[data-theme=glass] .chip,[data-theme=glass] .theme-opt,[data-theme=glass] .ci,[data-theme=glass] .ib{border:1px solid #ffffffa6}
 [data-theme=glass] .row.on,[data-theme=glass] .chip.on,[data-theme=glass] .theme-opt.on{border-color:var(--lav);box-shadow:0 0 0 1px var(--lav)}
 [data-theme=glass] .card,[data-theme=glass] .tabs,[data-theme=glass] .row,[data-theme=glass] .theme-opt,[data-theme=glass] .box,[data-theme=glass] #daily-pop .daily-box{-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25)}
@@ -55,7 +55,7 @@
 [data-theme=glass] .tile-label{text-shadow:0 1px 6px var(--tsh)}
 [data-theme=glass] .si{color:#fff;background:#ffffff26}
 [data-theme=glass] .stickh{background:transparent;clip-path:inset(0)}
-[data-theme=glass] .stickh::before,[data-theme=glass] .cards-top::before{content:"";position:fixed;z-index:-1;left:var(--ax,0px);top:var(--ay,0px);width:var(--aw,100%);height:var(--ah,100%);transform:none;background:var(--tbi,url(../assets/glass/bg-dusk.webp)) center/cover no-repeat;pointer-events:none}
+[data-theme=glass] .stickh::before,[data-theme=glass] .cards-top::before{content:"";position:fixed;z-index:-1;left:var(--ax,0px);top:var(--ay,0px);width:var(--aw,100%);height:var(--ah,100%);transform:none;background:var(--tbi,url(../assets/glass/bg-sea.webp)) center/cover no-repeat;pointer-events:none}
 [data-theme=glass] .lt,[data-theme=glass] .lt *{text-shadow:none}
 [data-theme=glass]{--an-hot:#ffb4cb}
 [data-theme=glass] .an-chip.on{background:linear-gradient(#2b406147,#2b406147),#ffffff33;color:#fff;border-color:#fff}
@@ -85,3 +85,34 @@
 [data-theme=glass] #sh.chat-pop .chat-pop-cats{background:#6b7f9c}
 
 [data-theme=glass] #sh.chat-pop .emo-sticky{background:#6b7f9c}
+
+/* ── 霧海：主頁左右滑動（第 1／2／3 頁）時，背景同方向慢慢移動（視差）。
+   背景放大到 140% 寬，--bgp（0～1，由 fixes.js 依分頁列捲動位置更新）決定往左移多少。 ── */
+html.bgpar #app{background-size:max(140%,calc(100dvh*.5627)) auto,cover,cover,cover,cover!important;background-position:calc(var(--bgp,0)*100%) 50%,center,center,center,center!important}
+html.bgpar .stickh::before,html.bgpar .cards-top::before{background-size:max(140%,calc(100dvh*.5627)) auto!important;background-position:calc(var(--bgp,0)*100%) 50%!important}
+
+/* ── 霧海水波：黏頂標題列（.stickh／.cards-top）統一成漸層毛玻璃 ──
+   原本它們用一張固定的背景圖把底下捲過的內容蓋住，水波透不過去；水波啟用時（html.glass-rip，由 glass-ripple.js 加上）
+   改用 ::before 當模糊層：霧藍底色由上往下漸淡，模糊強度用遮罩往下淡出，左右延伸到畫面邊緣，所以沒有方框邊緣；
+   水波可以透出來，底下捲過的內容變成模糊色塊。WebGL 不可用時沒有這個 class，維持原本的遮底。 */
+html.glass-rip[data-theme=glass]:not([data-skin]) .stickh,
+html.glass-rip[data-theme=glass]:not([data-skin]) .cards-top,
+html.glass-rip[data-theme=glass]:not([data-skin]) .cards-top.cards-unified,
+html.glass-rip[data-theme=glass]:not([data-skin]) .cards-top.other-controls{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;clip-path:none}
+/* 朋友圈的標題列／分頁列另外有 background:var(--bg)!important（fixes.css），這裡一併蓋掉 */
+html.glass-rip[data-theme=glass]:not([data-skin]) .mom-stkh,
+html.glass-rip[data-theme=glass]:not([data-skin]) .mom-sticky{background:transparent!important}
+html.glass-rip[data-theme=glass]:not([data-skin]) .stickh::before,
+html.glass-rip[data-theme=glass]:not([data-skin]) .cards-top::before{
+display:block;content:"";position:absolute;left:-18px;right:-18px;top:0;bottom:-20px;width:auto;height:auto;transform:none;z-index:-1;pointer-events:none;
+background:linear-gradient(180deg,#6b7f9c52 0%,#6b7f9c33 55%,#6b7f9c00 100%)!important;background-size:100% 100%!important;background-position:0 0!important;
+-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);
+-webkit-mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 34px),#0000 100%);mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 34px),#0000 100%)}
+/* 水波專用層：放在 #app 最底下（#app 變成獨立堆疊層，層的 z-index:-1 才會蓋在 #app 自己的背景上、卡片與內容之下） */
+html.glass-rip #app{position:relative;isolation:isolate}
+#glass-water{position:absolute;inset:0;z-index:-1;pointer-events:none}
+/* 純色背景（html.glass-solid，由 glass-ripple.js 依 #app 的行內背景色加上，--glass-solid 是那個顏色）：
+   #app 的海天背景拿掉換成同一個顏色，導覽列那一條底就會跟內容區一致；黏頂標題列的遮底也改用同色 */
+html.glass-solid[data-theme=glass]:not([data-skin]) #app{background-image:none!important}
+html.glass-solid[data-theme=glass]:not([data-skin]) .stickh::before,
+html.glass-solid[data-theme=glass]:not([data-skin]) .cards-top::before{background:var(--glass-solid)!important}

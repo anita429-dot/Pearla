@@ -212,7 +212,7 @@ html.kb-chat #f textarea.sl,html.kb-chat #f input{will-change:auto}
 /* 朋友圈：「我的空間／聯絡人貼文」各占一半，左邊不留空 */
 .mom-sticky{padding-left:0!important}
 .mom-sticky .stabs{width:100%}
-.mom-sticky .stabs .stab{flex:1 1 50%!important;text-align:center}
+.mom-sticky .stabs .stab{flex:1 1 0!important;min-width:0;white-space:nowrap;text-align:center}
 /* 我的空間發文：三個按鍵一樣大、沒有外框、表情與發送線條細一點 */
 .mom-ntools{gap:4px}
 .mom-ntools .ib{width:40px!important;height:40px!important;min-width:0;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:12px;color:var(--soft);display:grid;place-items:center}
@@ -258,3 +258,90 @@ html.kb-chat #f textarea.sl,html.kb-chat #f input{will-change:auto}
 .dg-empty{margin:12px 4px}
 
 html,body{overscroll-behavior:none}
+
+/* ── 返回鍵：箭頭用 CSS 畫，並在外框圓中正中央 ──
+   原本是文字符號「‹」，字形在字體裡偏上偏左，換字體或主題就會歪，所以改成畫出來的箭頭。
+   適用：頁面標題左邊的返回鍵（.ph2 第一顆）、小廚房、群聊聊天室、猜拳。 */
+.ph2>.ib:first-child,
+.kitchen-head .ib,
+.chh>.ib[data-a=grpback],
+.ib[data-rps=back]{
+  display:grid;place-items:center;padding:0;
+  font-size:0!important;line-height:0;
+}
+.ph2>.ib:first-child::before,
+.kitchen-head .ib::before,
+.chh>.ib[data-a=grpback]::before,
+.ib[data-rps=back]::before{
+  content:"";display:block;box-sizing:border-box;
+  width:11px;height:11px;
+  border-left:2.2px solid currentColor;border-bottom:2.2px solid currentColor;
+  border-radius:1px;
+  /* 旋轉後可見的箭頭只佔方塊的左半邊，往右補 3px 讓箭頭視覺上落在圓心 */
+  transform:translateX(3px) rotate(45deg);
+}
+
+/* ── 字卡「常用」大分類每一欄的底色：跟著各主題的配色（bt1／bt2 兩色交替，btu 是「未分類」） ──
+   黏土：預設的淡紫（見 features.css）；黑貓淺色、像素：各自在 cat.css／pixel.css */
+:root[data-theme=glass]:not([data-skin]) .big-wrap.bt1{--bigtint:#7fa1cc40}
+:root[data-theme=glass]:not([data-skin]) .big-wrap.bt2{--bigtint:#7fa1cc1c}
+:root[data-theme=glass]:not([data-skin]) .big-wrap.btu{--bigtint:#3b4a6640}
+:root[data-theme=glass]:not([data-skin]) .big-wrap.holding{background:#7fa1cc26}
+/* 手帳：淺藍／青提／黑灰 */
+:root[data-theme=glass][data-skin=journal] .big-wrap.bt1{--bigtint:#6f93c233}
+:root[data-theme=glass][data-skin=journal] .big-wrap.bt2{--bigtint:#6f93c214}
+:root[data-theme=glass][data-skin=journal] .big-wrap.btu{--bigtint:#7c8aa640}
+:root[data-theme=glass][data-skin=journal] .big-wrap.holding{background:#6f93c226}
+:root[data-theme=glass][data-skin=journal][data-tone=mint] .big-wrap.bt1{--bigtint:#a7d36b40}
+:root[data-theme=glass][data-skin=journal][data-tone=mint] .big-wrap.bt2{--bigtint:#a7d36b1a}
+:root[data-theme=glass][data-skin=journal][data-tone=mint] .big-wrap.btu{--bigtint:#86a36340}
+:root[data-theme=glass][data-skin=journal][data-tone=mint] .big-wrap.holding{background:#a7d36b2a}
+:root[data-theme=glass][data-skin=journal][data-tone=dark] .big-wrap.bt1{--bigtint:#ffffff14}
+:root[data-theme=glass][data-skin=journal][data-tone=dark] .big-wrap.bt2{--bigtint:#ffffff08}
+:root[data-theme=glass][data-skin=journal][data-tone=dark] .big-wrap.btu{--bigtint:#9a9aa533}
+:root[data-theme=glass][data-skin=journal][data-tone=dark] .big-wrap.holding{background:#ffffff1a}
+/* 月眠：淡薰衣草紫疊在深紫夜空上 */
+:root[data-theme=glass][data-skin=moon] .big-wrap.bt1{--bigtint:#b79cf53a}
+:root[data-theme=glass][data-skin=moon] .big-wrap.bt2{--bigtint:#b79cf51a}
+:root[data-theme=glass][data-skin=moon] .big-wrap.btu{--bigtint:#120a3359}
+:root[data-theme=glass][data-skin=moon] .big-wrap.holding{background:#b79cf530}
+/* 黑貓：深色版用白色半透明（原本的黑色在深色底上看不出來） */
+:root[data-theme=glass][data-skin=cat][data-tone=dark] .big-wrap.bt1{--bigtint:#ffffff14}
+:root[data-theme=glass][data-skin=cat][data-tone=dark] .big-wrap.bt2{--bigtint:#ffffff08}
+:root[data-theme=glass][data-skin=cat][data-tone=dark] .big-wrap.btu{--bigtint:#9a9aa533}
+:root[data-theme=glass][data-skin=cat] .big-wrap.holding{background:#2d2d3218}
+:root[data-theme=glass][data-skin=cat][data-tone=dark] .big-wrap.holding{background:#ffffff1a}
+:root[data-theme=glass][data-skin=pixel] .big-wrap.holding{background:#c6d8f8}
+
+/* 常用：搜尋框與搜尋結果 */
+.gq-row{margin:8px 0 2px}
+.gres{padding:4px 0;margin-top:8px}
+.gr-i{padding:10px 14px;border-bottom:1px var(--bs,dashed) var(--line);cursor:pointer}
+.gr-i:last-child{border-bottom:none}
+.gr-i.off{opacity:.55}
+.gr-p{font-size:calc(12px*var(--fz,1));color:var(--soft);line-height:1.5;word-break:break-all}
+.gr-t{font-size:calc(15px*var(--fz,1));line-height:1.6;word-break:break-word;margin-top:1px}
+.gr-t mark{background:#ffe27a99;color:inherit;border-radius:3px;padding:0 1px}
+.ci.gflash{animation:gflash 1.8s ease-out}
+@keyframes gflash{0%,40%{background:#ffe27a99}100%{background:transparent}}
+
+/* 聊天室搜尋浮窗：日期框不超出浮窗、空白時顯示提示字；上一個／下一個 */
+.chs-pop .chs-date{position:relative;margin:0 0 8px;padding:0;min-width:0}
+.chs-pop .chs-date input{display:block;width:100%;max-width:100%;min-width:0;height:46px;min-height:0;padding-top:0;padding-bottom:0;margin:0;-webkit-appearance:none;appearance:none;text-align:left;overflow:hidden}
+.chs-pop .chs-date input::-webkit-date-and-time-value{text-align:left;min-width:0}
+.chs-datehint{display:none;position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--soft);font-size:calc(14px*var(--fz,1));max-width:calc(100% - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chs-date.empty .chs-datehint{display:block}
+.chs-date.empty input{color:transparent}
+.chs-nav{display:flex;align-items:center;gap:6px;margin-top:8px}
+.chs-nav:empty{display:none}
+.chs-nav .btn{flex:1;margin:0;padding:7px 4px;white-space:nowrap}
+.chs-nav .btn[disabled]{opacity:.4;pointer-events:none}
+.chs-cnt{flex:none;font-size:calc(12px*var(--fz,1));color:var(--soft);white-space:nowrap}
+
+/* ── 朋友圈留言：名字一欄、內容一欄。內容換行後第二行起與內容第一個字對齊（不是對齊名字）；表情包也在內容欄 ── */
+.mom-ct{display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr);align-items:start}
+.mom-ct .mom-cn{min-width:0;word-break:break-word}
+.mom-ct .mom-cc{min-width:0;word-break:break-word}
+.mom-ct .mom-cc .mom-cimg{margin:2px 0 0!important}
+/* 留言輸入框有焦點時，列表底部多留空間，輸入框才有辦法一路捲到鍵盤上緣 */
+html.mom-typing #v{padding-bottom:calc(var(--vvh,100dvh)*.5)}

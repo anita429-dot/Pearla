@@ -85,7 +85,6 @@ code,
      底部操作列都用 -16px 負邊距貼齊邊緣，內距一改小就會讓頁面比螢幕寬、左右晃動。 */
   #v {
     padding: 16px 16px 12px;
-    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
   }
 
   .grid {
@@ -104,11 +103,10 @@ code,
     text-overflow: ellipsis;
   }
 
+  /* 安全區（iPhone 底部橫條）已經由 #app 的 padding-bottom 處理；導覽列不可以再加一次，
+     否則 iPhone 上導覽列內下半部會多出一塊空白、整個畫面（含聊天室輸入列）被往上頂。 */
   .tabs {
     gap: 2px;
-    margin-inline: 6px;
-    padding-inline: 2px;
-    padding-bottom: max(2px, env(safe-area-inset-bottom, 0px));
   }
 
   /* 導航圖示沿用原本各主題設定的尺寸（每張圖視覺重量不同，原設計刻意大小有別）；
@@ -226,7 +224,7 @@ code,
     width: min(calc(100vw - 24px), 350px);
     max-width: calc(100vw - 24px);
     transform: translateX(-50%);
-    bottom: calc(var(--pop-b, 70px) + env(safe-area-inset-bottom, 0px));
+    bottom: var(--pop-b, 70px); /* --pop-b 已經是「視窗底到輸入列上緣」的距離，含安全區，不能再加 */
   }
 
   #daily-pop .daily-box,
@@ -448,3 +446,91 @@ code,
   white-space: nowrap;
   padding-inline: 6px;
 }
+
+/* ── 猜拳頁 ── */
+.rps{position:fixed;inset:0;z-index:40;background-color:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.rps-page{max-width:460px;margin:0 auto;min-height:100%;box-sizing:border-box;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:22px}
+.rps-page .ph2{margin-bottom:0}
+.rps-vs{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px}
+.rps-side{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+.rps-nm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft);font-size:calc(14px*var(--fz,1))}
+.rps-hand{width:min(32vw,calc(124px*var(--fz,1)));aspect-ratio:1;display:grid;place-items:center;font-size:min(16vw,calc(64px*var(--fz,1)));line-height:1;border:1.5px var(--bs,dashed) var(--line);border-radius:50%;background:var(--card);transition:transform .2s,box-shadow .2s,border-color .2s}
+.rps-hand.shake{animation:rpsShake .22s ease-in-out infinite}
+.rps-hand.win{border-style:solid;border-color:var(--pk);box-shadow:0 0 0 5px color-mix(in srgb,var(--pk) 28%,transparent);transform:scale(1.08)}
+.rps-x{flex:none;color:var(--soft);letter-spacing:.12em;font-size:calc(14px*var(--fz,1))}
+.rps-msg{min-height:2.6em;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--ink);font-size:calc(18px*var(--fz,1));line-height:1.5}
+.rps-msg.win,.rps-msg.lose{font-weight:700;letter-spacing:.04em}
+.rps-pick{display:flex;gap:10px;transition:opacity .2s}
+.rps-b{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 4px;border:1.5px var(--bs,dashed) var(--line);border-radius:18px;background:var(--card);color:var(--ink);cursor:pointer}
+.rps-b span{display:block;line-height:0}
+.rps-b span svg{display:block;width:calc(46px*var(--fz,1));height:calc(46px*var(--fz,1))}
+.rps-hand svg{display:block;width:62%;height:62%}
+.rps-hand,.rps-b{color:var(--ink)}
+.rps-b small{font-size:calc(14px*var(--fz,1))}
+.rps-b:active{transform:scale(.96)}
+.rps-pick.dis{pointer-events:none}
+.rps-pick.dis .rps-b{opacity:.4}
+.rps-pick.dis .rps-b.sel{opacity:1;border-style:solid;border-color:var(--lav)}
+.rps-after{display:flex;gap:10px}
+.rps-after[hidden]{display:none}
+.rps-after .btn{flex:1;margin:0}
+@keyframes rpsShake{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-6px) rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){.rps-hand.shake{animation:none}}
+
+
+
+/* ═══ 橫屏自適應（豎屏版面不動）═══
+   手機橫屏（高度 ≤ 500px）：畫面撐滿寬度，導覽列移到左側變成直列（底部導覽列在橫屏會吃掉三分之一的高度）；
+   平板橫屏（觸控、寬 ≥ 700px、高 > 500px）：欄寬放寬到 860px，導覽列維持在底部。
+   桌機視窗不受平板那條影響（維持原本的窄欄）。 */
+@media (orientation: landscape) and (max-height: 500px) {
+  #app {
+    position: relative;
+    max-width: none;
+    width: 100%;
+    flex-direction: row;
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  html.kb-chat #app { width: 100%; }
+  #v { order: 1; flex: 1 1 0; min-width: 0; }
+  .tabs {
+    order: 0;
+    flex: none;
+    flex-direction: column;
+    justify-content: space-evenly;
+    align-items: stretch;
+    align-self: stretch;
+    width: 64px;
+    margin: 6px 0 6px 6px;
+    padding: 4px 2px;
+    gap: 2px;
+  }
+  .tabs .tab { flex: 1 1 0; min-height: 0; min-width: 0; padding: 2px 0; display: grid; place-items: center; }
+  .tabs .tab[data-t] img { width: 34px; height: 34px; }
+  .tabs .tab[data-t="chat"] img { width: 38px; height: 38px; }
+  html .tabs .tab .gt { width: 34px !important; height: 34px !important; }
+  .tabs .tab .gt svg { width: 26px; height: 26px; }
+  #dots {
+    order: 2;
+    position: absolute;
+    right: calc(env(safe-area-inset-right, 0px) + 6px);
+    top: 50%;
+    transform: translateY(-50%);
+    flex-direction: column;
+    padding: 0;
+    gap: 6px;
+    z-index: 5;
+  }
+  .dots i.on { width: 7px; height: 18px; }
+  .settings-lock { left: calc(100% + 6px); top: 6px; }
+}
+@media (orientation: landscape) and (min-height: 501px) and (min-width: 700px) and (pointer: coarse) {
+  #app { max-width: 860px; width: min(100%, 860px); }
+}
+
+/* ═══ 禁止手動縮放：連雙擊放大也擋掉（雙指縮放由 viewport 與 fixes.js 的手勢攔截處理）═══ */
+html, body, #app, #v { touch-action: pan-x pan-y; }
+
+/* 固定在左上角的返回鍵：跟著內容區的左邊走（橫屏導覽列在左側；桌機窄欄置中時也不會跑到欄外） */
+.ph2 > .ib:first-child { left: calc(var(--vx, 0px) + 16px); }

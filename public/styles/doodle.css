@@ -15,7 +15,7 @@
 .dd-cvh{display:flex;justify-content:space-between;align-items:center;margin:0 2px 8px;font-size:calc(14px*var(--fz,1))}
 .dd-cvh small{color:var(--soft);font-size:calc(12px*var(--fz,1))}
 .dd-cm{margin-top:10px}
-.dd-svg{display:block;width:100%;max-height:62vh;border-radius:10px;border:1px solid var(--line);background:#fffefb}
+.dd-svg{display:block;width:100%;max-height:62vh;border-radius:10px;border:1px solid var(--line);background:transparent}
 .dd-svg .dd-pop{transform-box:fill-box;transform-origin:center;animation:ddpop .38s cubic-bezier(.3,1.5,.5,1)}
 @keyframes ddpop{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
 .dd-stat{min-height:20px;margin:10px 4px 0;text-align:center;font-size:calc(13px*var(--fz,1));color:var(--soft)}

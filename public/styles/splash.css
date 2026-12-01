@@ -96,3 +96,6 @@ html[data-sp=cat] .sp-dots i:nth-child(3){animation-delay:.32s}
 .ct-heart{position:absolute;width:26px;height:24px;margin:-12px 0 0 -13px;pointer-events:none;animation:cthp 1s ease-out forwards}
 @keyframes cthp{from{opacity:1;transform:translateY(0) scale(.6)}to{opacity:0;transform:translateY(-70px) scale(1.15)}}
 @media (prefers-reduced-motion:reduce){.ct-svg *,html[data-sp=cat] .sp-dots i{animation:none!important}}
+
+/* 霧海開場動畫（水波版）：水波畫在霧海背景圖上；WebGL 不可用時不會建立這一層 */
+#sp-water{position:absolute;inset:0;background:url(../assets/glass/bg-sea.webp) center/cover no-repeat}
