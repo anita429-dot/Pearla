@@ -184,13 +184,31 @@ function chPvHtml() { if (chImgsCid !== S.cur) {
 } return chImgs.map((u, n) => '<div class="cpv-i"><img src="' + imgSrc(u) + '" alt=""><b data-a="chpicx" data-i="' + n + '" aria-label="移除">×</b></div>').join(''); }
 function chPvRefresh() { const e = $('#cpv'); if (e)
     e.innerHTML = chPvHtml(); }
-const chSrchHtml = () => chS.open ? '<div class="chs-pop"><input type="date" id="sd" value="' + esc(chS.d) + '"><input id="sk" placeholder="關鍵字（可留空）" value="' + esc(chS.k) + '"><div class="chs-b"><button class="btn s" data-a="sgo">搜尋</button><button class="btn" data-a="srch">收起</button></div><p class="hint">跳到最早符合的那一則，並從該處往下閱讀。</p></div>' : '';
-document.addEventListener('input', e => { const t = e.target; if (t.id === 'sd')
+/* 搜尋結果：chS.r＝符合的訊息 id（由舊到新），chS.n＝目前看的第幾個（預設最後一個＝最近的） */
+const chsNavInner = () => { const r = chS.r; if (!r || !r.length)
+    return ''; const n = Math.min(Math.max(chS.n == null ? r.length - 1 : chS.n, 0), r.length - 1); return '<button class="btn" data-a="sprev"' + (n <= 0 ? ' disabled' : '') + '>↑ 上一個</button><span class="chs-cnt">第 ' + (n + 1) + ' / ' + r.length + ' 則</span><button class="btn" data-a="snext"' + (n >= r.length - 1 ? ' disabled' : '') + '>下一個 ↓</button>'; };
+function chsNavRefresh() { const e = $('#chsn'); if (e)
+    e.innerHTML = chsNavInner(); }
+const chSrchHtml = () => chS.open ? '<div class="chs-pop"><div class="chs-date' + (chS.d ? '' : ' empty') + '"><span class="chs-datehint">選擇日期（可留空）</span><input type="date" id="sd" value="' + esc(chS.d) + '" aria-label="日期"></div><input id="sk" placeholder="關鍵字（可留空）" value="' + esc(chS.k) + '"><div class="chs-b"><button class="btn s" data-a="sgo">搜尋</button><button class="btn" data-a="srch">收起</button></div><div class="chs-nav" id="chsn">' + chsNavInner() + '</div><p class="hint">先顯示最近的一則；有多筆時，用「上一個」往更早看、「下一個」往較新看。</p></div>' : '';
+document.addEventListener('input', e => { const t = e.target; if (t.id === 'sd') {
     chS.d = t.value;
-else if (t.id === 'sk')
-    chS.k = t.value; });
-document.addEventListener('change', e => { const t = e.target; if (t.id === 'sd')
-    chS.d = t.value; });
+    if (t.parentNode)
+        t.parentNode.classList.toggle('empty', !t.value);
+    chS.r = null;
+    chsNavRefresh();
+}
+else if (t.id === 'sk') {
+    chS.k = t.value;
+    chS.r = null;
+    chsNavRefresh();
+} });
+document.addEventListener('change', e => { const t = e.target; if (t.id === 'sd') {
+    chS.d = t.value;
+    if (t.parentNode)
+        t.parentNode.classList.toggle('empty', !t.value);
+    chS.r = null;
+    chsNavRefresh();
+} });
 const vChat = () => { const c = cur(); if (lastRenderedTab !== 'chat')
     chWin = { cid: null, n: CH_WIN }; if (xp && (xp.cid !== S.cur || lastRenderedTab !== 'chat'))
     xp = null; const xm = !!xp, hd = () => `<div class="chh"><b class="av ${c.av ? 'ph' : 'pl'}" data-a="avcard" data-i="${c.id}" ${c.av ? `style="background-image:${imgCss(c.av)}"` : ''}>${c.av ? '' : '+'}</b><div class="grow"><b style="font-weight:500">${esc(c.name)}</b><small class="chat-status">${esc(c.status || '尚未抽取狀態')}</small></div><button class="ib${chS.open ? ' rec-on' : ''}" data-a="srch" aria-label="搜尋聊天記錄"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></button><button class="ib${recMode ? ' rec-on' : ''}" data-a="vrec" aria-label="錄音"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button><button class="ib" data-a="pokebtn" aria-label="連點兩次讓對方發訊息"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.5L8 20.5v-3H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z"/><path d="M8.5 11h7"/></svg></button>${chSrchHtml()}</div>`, fm = () => `<form id="f"><button type="button" class="ib" data-a="more">⋯</button><button type="button" class="ib" data-a="emo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9.5" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9.5" r="1" fill="currentColor" stroke="none"/><path d="M8 14.5c1 1.6 2.4 2.4 4 2.4s3-.8 4-2.4"/></svg></button>${recMode ? recBox() : '<input id="in" placeholder="說點什麼…" autocomplete="off">'}<button type="button" class="ib" data-a="chpic" aria-label="傳送圖片">${CH_IMG}</button><button class="ib send-ib" aria-label="送出">${CH_SEND}</button></form>`; return `<div class="ch${xm ? ' xmode' : ''}">${xm ? xHead() : hd()}<div class="clw"><div id="cl" class="cl"></div><button id="tobot" class="tobot" type="button" data-a="tobot" aria-label="回到最新消息"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button></div><div id="qtb" class="qtb"></div><div id="cpv" class="cpv">${chPvHtml()}</div>${xm ? xBar() : fm()}</div>`; };

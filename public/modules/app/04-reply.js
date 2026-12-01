@@ -397,8 +397,12 @@ function mig(o) {
 }
 const EMJ = ['😊', '🥺', '💗', '✨', '🌙', '😳'], KAO = [];
 function syncApp() { const a = $('#app'), tb = document.querySelector('.tabs'), de = document.documentElement.style; if (!a)
-    return; const r = a.getBoundingClientRect(); de.setProperty('--ax', r.left + 'px'); de.setProperty('--ay', r.top + 'px'); de.setProperty('--aw', r.width + 'px'); de.setProperty('--ah', r.height + 'px'); if (tb)
-    de.setProperty('--navgap', Math.max(0, innerHeight - tb.getBoundingClientRect().top) + 'px'); }
+    return; const r = a.getBoundingClientRect(); de.setProperty('--ax', r.left + 'px'); de.setProperty('--ay', r.top + 'px'); de.setProperty('--aw', r.width + 'px'); de.setProperty('--ah', r.height + 'px'); if (tb) {
+    const tr = tb.getBoundingClientRect(), v = $('#v'), vr = v ? v.getBoundingClientRect() : null;
+    /* 橫屏時導覽列在左側（直的）：底部沒有導覽列，--navgap 只剩安全區；--vx＝內容區左邊（固定在左上角的返回鍵要避開導覽列） */
+    de.setProperty('--navgap', (tr.height > tr.width ? 0 : Math.max(0, innerHeight - tr.top)) + 'px');
+    de.setProperty('--vx', (vr ? vr.left : 0) + 'px');
+} }
 window.addEventListener('resize', syncApp);
 /* 字卡之間的標點：依「設置→聊天室回覆→標點符號」的權重隨機抽；沒有可用標點時用「。」 */
 const PUNCT0 = ['——', '！', '，', '。', '⋯⋯', '？'];

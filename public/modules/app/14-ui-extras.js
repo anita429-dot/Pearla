@@ -580,9 +580,12 @@ function ciSettings(cid) {
 /* 背景卡片裁剪：拖曳移動、滑桿縮放，框的比例和資料卡背景一樣 */
 let ciCrop = null;
 function coverCrop(file, cid) {
-    const cw = ($('.ci-cover') || {}).offsetWidth || 320, ch = ($('.ci-cover') || {}).offsetHeight || 118, Fw = Math.min(cw, innerWidth - 60), Fh = Math.round(Fw * ch / cw), r = new FileReader();
-    r.onload = () => { const im = new Image(); im.onload = () => { const min = Math.max(Fw / im.width, Fh / im.height); ciCrop = { cid, im, Fw, Fh, min, k: min, ox: (Fw - im.width * min) / 2, oy: (Fh - im.height * min) / 2, src: r.result }; ciCropSheet(); }; im.src = r.result; };
-    r.readAsDataURL(file);
+    /* cid === 'mom'：朋友圈封面；否則是聯絡人資料卡（cid）的背景。裁剪框的比例＝畫面上那塊背景的比例 */
+    const mom = cid === 'mom', el = $(mom ? '.mom-cover' : '.ci-cover') || {}, cw = el.offsetWidth || (mom ? 340 : 320), ch = el.offsetHeight || (mom ? 166 : 118);
+    /* 框不超過畫面寬、也不超過畫面高的 45%（橫屏時浮窗才放得下框、滑桿和按鈕） */
+    const Fw = Math.max(120, Math.min(cw, innerWidth - 60, Math.round(innerHeight * .45 * cw / ch))), Fh = Math.round(Fw * ch / cw);
+    /* 先縮到最長邊 1600 再裁（手機原圖動輒上千萬畫素，整張塞進浮窗很吃記憶體） */
+    rd(file, 1600, src => { const im = new Image(); im.onload = () => { const min = Math.max(Fw / im.width, Fh / im.height); ciCrop = { cid, im, Fw, Fh, min, k: min, ox: (Fw - im.width * min) / 2, oy: (Fh - im.height * min) / 2, src }; ciCropSheet(); }; im.src = src; });
 }
 function ciClamp() { const a = ciCrop; a.ox = Math.min(0, Math.max(a.Fw - a.im.width * a.k, a.ox)); a.oy = Math.min(0, Math.max(a.Fh - a.im.height * a.k, a.oy)); }
 function ciCropPaint() { const a = ciCrop, e = $('#ciimg'); if (!a || !e)
@@ -608,13 +611,22 @@ function ciCropDone() {
     const a = ciCrop;
     if (!a)
         return;
-    const OW = Math.min(900, Math.round(a.Fw * 2.5)), OH = Math.round(OW * a.Fh / a.Fw), c = document.createElement('canvas');
+    const mom = a.cid === 'mom', OW = Math.min(mom ? 1000 : 900, Math.round(a.Fw * (mom ? 3 : 2.5))), OH = Math.round(OW * a.Fh / a.Fw), c = document.createElement('canvas');
     c.width = OW;
     c.height = OH;
     c.getContext('2d').drawImage(a.im, -a.ox / a.k, -a.oy / a.k, a.Fw / a.k, a.Fh / a.k, 0, 0, OW, OH);
+    const url = c.toDataURL('image/jpeg', S.set.imgc ? .75 : .85);
+    if (mom) {
+        S.momCover = url;
+        save();
+        ciCrop = null;
+        closeSheet();
+        render();
+        return;
+    }
     const ct = S.contacts.find(x => x.id === a.cid);
     if (ct) {
-        ct.cover = c.toDataURL('image/jpeg', S.set.imgc ? .75 : .85);
+        ct.cover = url;
         save();
     }
     ciCrop = null;

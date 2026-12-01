@@ -397,6 +397,35 @@ function lcSheet() {
     const ed = !!d.id;
     sheet(ed ? '編輯信件' : '寫信給 ' + esc(cur().name), '<textarea id="lt" rows="8" placeholder="寫點什麼…">' + esc(d.x || '') + '</textarea>' + (d.imgs.length ? '<div class="lc-imgs">' + d.imgs.map((u, i) => '<span><img src="' + imgSrc(u) + '" alt=""><button type="button" data-a="lcimgx" data-i="' + i + '" aria-label="移除表情包">×</button></span>').join('') + '</div>' : '') + '<div class="lc-row"><button type="button" class="ib lc-emo" data-a="lcemo" aria-label="表情">' + MI.face + '</button><span class="grow"></span></div><button class="btn s" data-a="lsend">' + (ed ? '儲存' : '寄出') + '</button><button class="btn" data-a="lcclose">取消</button>', 1);
 }
+/* ── 回信也能加表情包／顏文字（跟寫信、聊天室同一套選擇器）── */
+let lrT = null;
+function lrTools(id) {
+    const im = mailDraftImgs[id] || [];
+    return (im.length ? '<div class="lc-imgs">' + im.map((u, n) => '<span><img src="' + imgSrc(u) + '" alt=""><button type="button" data-a="lrimgx" data-i="' + id + '|' + n + '" aria-label="移除表情包">×</button></span>').join('') + '</div>' : '') + '<div class="lc-row"><button type="button" class="ib lc-emo" data-a="lremo" data-i="' + id + '" aria-label="表情">' + MI.face + '</button><span class="grow"></span></div>';
+}
+function lrKeep() {
+    const t = $('#lrt');
+    if (t && t.dataset.md)
+        mailDraft[t.dataset.md] = t.value;
+}
+function lrBack() {
+    lrT = null;
+    closeSheet();
+    const st = $('#v').scrollTop;
+    render();
+    $('#v').scrollTop = st;
+    /* 在點擊的同一個動作裡立刻 focus（iOS 才會讓鍵盤維持開著），scrollTop 也不再被 focus 拉動 */
+    const f = () => { const t = $('#lrt'); if (t && document.activeElement !== t) {
+        try {
+            t.focus({ preventScroll: true });
+            t.setSelectionRange(t.value.length, t.value.length);
+        }
+        catch (e) { }
+    } };
+    f();
+    setTimeout(f, 0);
+    setTimeout(() => { $('#v').scrollTop = st; }, 0);
+}
 let lcE = { scope: 'e', cat: null };
 const LC_TABS = [['s', '共用<br>表情包', 'emoji', 's'], ['e', '他的專屬<br>表情包', 'emoji', 'e'], ['k', '共用<br>顏文字', 'kao', 's'], ['ke', '他的專屬<br>顏文字', 'kao', 'e']];
 function lcEmoSheet() {
@@ -431,7 +460,7 @@ function vMail() {
             save();
         return head + bar + (mailEdit ? '' : '<button class="btn s" style="width:100%;margin-bottom:12px" data-a="lnew">＋ 寫信給 ' + esc(c.name) + '</button>') + (l.length ? l.map(x => wrap(x, (mailEdit ? '' : '<button class="ltd" data-a="ldel" data-i="' + x.id + '" aria-label="刪除信件">' + TRASH + '</button>') + '<div class="ltt">' + ltime(x.t) + (x.edited ? '（已編輯）' : '') + '</div><div class="ltx">' + esc(x.text) + limgs(x) + '</div>' + (lcEditable(x) && !mailEdit ? '<div class="ltb"><button class="btn" data-a="ledit1" data-i="' + x.id + '">編輯（當天可改）</button></div>' : '') + (x.reply && !mailEdit ? '<div class="ltb"><button class="btn" data-a="lrep" data-i="' + x.id + '">' + esc(cname(x.cid)) + '的回信 ' + (mailRep[x.id] ? '▴' : '▾') + '</button></div>' + (mailRep[x.id] ? '<div class="rp"><div class="ltt">' + esc(cname(x.cid)) + '的回信 · ' + ltime(x.reply.t) + '</div><div class="ltx">' + flow(x.reply.text) + limgs(x.reply) + '</div></div>' : '') : ''))).join('') : '<div class="empty">還沒有寫過信。<br>點上方按鈕寫第一封。</div>');
     }
-    const recv = x => { const rs = x.replies || []; return wrap(x, (mailEdit ? '' : '<button class="ltd lst' + (x.star ? ' on' : '') + '" data-a="lstar" data-i="' + x.id + '" aria-label="加入重要信件">' + (x.star ? '★' : '☆') + '</button>') + '<div class="ltt lth' + (x.col ? ' col' : '') + '"' + (mailEdit ? '' : ' data-a="lcol" data-i="' + x.id + '" role="button" aria-expanded="' + (x.col ? 'false' : 'true') + '"') + '>' + (mailEdit ? '' : '<svg class="tri" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M1.5 3.5h9L6 9.5z" fill="currentColor"/></svg>') + esc(cname(x.cid)) + ' · ' + ltime(x.t) + '</div>' + (x.col && !mailEdit ? '' : '<div class="ltx">' + flow(x.text) + limgs(x) + '</div>') + (x.col && !mailEdit ? [] : rs).map(r => mailRepEdit === x.id && !mailEdit ? '<div class="rp"><div class="ltt">編輯回信（只能在回信當天修改）</div><textarea id="lrt" rows="3" data-md="' + x.id + '" placeholder="寫回信…">' + esc(mailDraft[x.id] != null ? mailDraft[x.id] : r.text) + '</textarea><div class="ltb"><button class="btn" data-a="lrecancel">取消</button><button class="btn s" data-a="lresave">儲存</button></div></div>' : '<div class="rp"><div class="ltt">我的回信 · ' + ltime(r.t) + (r.edited ? '（已編輯）' : '') + '</div><div class="ltx">' + esc(r.text) + '</div>' + (!mailEdit && replySameDay(r) ? '<div class="ltb"><button class="btn" data-a="lre" data-i="' + x.id + '">編輯回信</button></div>' : '') + '</div>').join('') + (mailEdit || rs.length || x.col ? '' : (mailReplyId === x.id ? '<div class="rp"><textarea id="lrt" rows="3" data-md="' + x.id + '" placeholder="寫回信…">' + esc(mailDraft[x.id] || '') + '</textarea><div class="ltb"><button class="btn" data-a="lrcancel">取消</button><button class="btn s" data-a="lrsend">發送</button></div></div>' : '<div class="ltb"><button class="btn" data-a="lrop" data-i="' + x.id + '">回信</button></div>'))); };
+    const recv = x => { const rs = x.replies || []; return wrap(x, (mailEdit ? '' : '<button class="ltd lst' + (x.star ? ' on' : '') + '" data-a="lstar" data-i="' + x.id + '" aria-label="加入重要信件">' + (x.star ? '★' : '☆') + '</button>') + '<div class="ltt lth' + (x.col ? ' col' : '') + '"' + (mailEdit ? '' : ' data-a="lcol" data-i="' + x.id + '" role="button" aria-expanded="' + (x.col ? 'false' : 'true') + '"') + '>' + (mailEdit ? '' : '<svg class="tri" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M1.5 3.5h9L6 9.5z" fill="currentColor"/></svg>') + esc(cname(x.cid)) + ' · ' + ltime(x.t) + '</div>' + (x.col && !mailEdit ? '' : '<div class="ltx">' + flow(x.text) + limgs(x) + '</div>') + (x.col && !mailEdit ? [] : rs).map(r => mailRepEdit === x.id && !mailEdit ? '<div class="rp"><div class="ltt">編輯回信（只能在回信當天修改）</div><textarea id="lrt" rows="3" data-md="' + x.id + '" placeholder="寫回信…">' + esc(mailDraft[x.id] != null ? mailDraft[x.id] : r.text) + '</textarea>' + lrTools(x.id) + '<div class="ltb"><button class="btn" data-a="lrecancel">取消</button><button class="btn s" data-a="lresave">儲存</button></div></div>' : '<div class="rp"><div class="ltt">我的回信 · ' + ltime(r.t) + (r.edited ? '（已編輯）' : '') + '</div><div class="ltx">' + esc(r.text) + limgs(r) + '</div>' + (!mailEdit && replySameDay(r) ? '<div class="ltb"><button class="btn" data-a="lre" data-i="' + x.id + '">編輯回信</button></div>' : '') + '</div>').join('') + (mailEdit || rs.length || x.col ? '' : (mailReplyId === x.id ? '<div class="rp"><textarea id="lrt" rows="3" data-md="' + x.id + '" placeholder="寫回信…">' + esc(mailDraft[x.id] || '') + '</textarea>' + lrTools(x.id) + '<div class="ltb"><button class="btn" data-a="lrcancel">取消</button><button class="btn s" data-a="lrsend">發送</button></div></div>' : '<div class="ltb"><button class="btn" data-a="lrop" data-i="' + x.id + '">回信</button></div>'))); };
     const got = all.filter(x => x.from === 'ta');
     if (mailTab === 'r') {
         got.forEach(x => { if (!x.seen) {

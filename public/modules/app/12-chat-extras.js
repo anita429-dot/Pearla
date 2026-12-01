@@ -918,3 +918,131 @@ function myMsg(m) { sndMe(); if (qtDraft && qtDraft.cid === S.cur) {
 /* 使用者的拍一拍：和自己傳的訊息一樣，計入一輪訊息並觸發回覆 */
 function myPat(m) { if (!m)
     return; sndMe(); ms(S.cur).push(m); schedule(S.cur, m.x); save(); paint(); }
+
+/* ── 猜拳：聊天室→互動→猜拳。
+   點一個出拳 → 聯絡人那邊的剪刀石頭布隨機變化 2 秒 → 亮出結果，顯示誰贏了（平手可再來一局）。 ── */
+/* 簡筆畫（線條用 currentColor，跟著主題的文字顏色） */
+const RPS_A = 'fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"';
+const RPS_ICO = {
+    scissors: '<svg viewBox="0 0 64 64" ' + RPS_A + ' aria-hidden="true"><path d="M30 34 L22 9 a3.6 3.6 0 0 1 7-2.2 L36 31"/><path d="M38 33 L44 9 a3.6 3.6 0 0 1 7 1.8 L44 36"/><path d="M20 36 C16 37 15 41 15 44 C15 52 21 58 30 58 H36 C45 58 50 52 50 44 V38 C50 35 47 33 44 34 L38 35"/><path d="M20 36 L30 33"/><path d="M22 44 C27 41 35 41 42 44"/></svg>',
+    rock: '<svg viewBox="0 0 64 64" ' + RPS_A + ' aria-hidden="true"><path d="M15 35 C15 27 19 22 25 22 C27 22 29 23 30.5 24.5 C32 23 34 22 36 22 C38 22 40 23 41 24.5 C42.5 23 44 22.5 46 22.5 C50 22.5 52 27 52 34 V45 C52 52 46 58 38 58 H30 C21 58 15 52 15 44 Z"/><path d="M30.5 24.5 V36 M41 24.5 V36"/><path d="M15 40 C21 37 31 37 38 40"/></svg>',
+    paper: '<svg viewBox="0 0 64 64" ' + RPS_A + ' aria-hidden="true"><path d="M20 36 V15 a3.5 3.5 0 0 1 7 0 V32"/><path d="M27 32 V9 a3.5 3.5 0 0 1 7 0 V32"/><path d="M34 32 V12 a3.5 3.5 0 0 1 7 0 V34"/><path d="M41 34 V20 a3.5 3.5 0 0 1 7 0 V42"/><path d="M20 36 L14 30 a3.4 3.4 0 0 0 -5.2 4.2 L18 47 C21 53 26 58 33 58 C43 58 48 51 48 42"/></svg>',
+    q: '<svg viewBox="0 0 64 64" ' + RPS_A + ' aria-hidden="true"><path d="M23 24 C23 16 29 12 34 12 C41 12 45 17 45 22 C45 28 40 30 37 33 C35 35 34 37 34 41"/><path d="M34 51 v.5" stroke-width="4"/></svg>'
+};
+const RPS_H = [{ k: 'scissors', n: '剪刀' }, { k: 'rock', n: '石頭' }, { k: 'paper', n: '布' }];
+function rpsShow(el, k) {
+    el.innerHTML = RPS_ICO[k] || RPS_ICO.q;
+    el.dataset.k = RPS_ICO[k] ? k : '';
+}
+let rpsIv = null, rpsTo = null, rpsBusy = false, rpsKey = null;
+function rpsStop() {
+    clearInterval(rpsIv);
+    clearTimeout(rpsTo);
+    rpsIv = rpsTo = null;
+    rpsBusy = false;
+}
+function rpsClose() {
+    rpsStop();
+    const w = document.getElementById('rps');
+    if (w)
+        w.remove();
+    if (rpsKey) {
+        document.removeEventListener('keydown', rpsKey);
+        rpsKey = null;
+    }
+}
+function rpsReset() {
+    const w = document.getElementById('rps');
+    if (!w)
+        return;
+    rpsStop();
+    rpsShow(w.querySelector('#rpsTa'), 'q');
+    rpsShow(w.querySelector('#rpsMe'), 'q');
+    w.querySelectorAll('.rps-hand').forEach(h => h.classList.remove('win', 'shake'));
+    const m = w.querySelector('#rpsMsg');
+    m.textContent = '選一個出拳吧';
+    m.className = 'rps-msg';
+    w.querySelector('#rpsPick').classList.remove('dis');
+    w.querySelectorAll('.rps-b').forEach(b => b.classList.remove('sel'));
+    w.querySelector('#rpsAfter').hidden = true;
+}
+function rpsPlay(idx) {
+    const w = document.getElementById('rps');
+    if (!w || rpsBusy)
+        return;
+    rpsBusy = true;
+    const c = cur(), meName = S.me || '我', taName = (c && c.name) || '對方';
+    const ta = w.querySelector('#rpsTa'), me = w.querySelector('#rpsMe'), msg = w.querySelector('#rpsMsg');
+    rpsShow(me, RPS_H[idx].k);
+    w.querySelector('#rpsPick').classList.add('dis');
+    w.querySelectorAll('.rps-b').forEach((b, n) => b.classList.toggle('sel', n === idx));
+    msg.className = 'rps-msg';
+    msg.textContent = taName + ' 出拳中…';
+    ta.classList.add('shake');
+    let last = -1;
+    rpsIv = setInterval(() => {
+        let n = ri(3);
+        if (n === last)
+            n = (n + 1 + ri(2)) % 3;
+        last = n;
+        rpsShow(ta, RPS_H[n].k);
+    }, 110);
+    rpsTo = setTimeout(() => {
+        clearInterval(rpsIv);
+        rpsIv = rpsTo = null;
+        const pick = ri(3);
+        ta.classList.remove('shake');
+        rpsShow(ta, RPS_H[pick].k);
+        let cls = 'tie', text = '平手！再來一局';
+        if ((pick + 1) % 3 === idx) {
+            cls = 'win';
+            text = '「' + meName + '」贏了';
+            me.classList.add('win');
+        }
+        else if (pick !== idx) {
+            cls = 'lose';
+            text = '「' + taName + '」贏了';
+            ta.classList.add('win');
+        }
+        msg.className = 'rps-msg ' + cls;
+        msg.textContent = text;
+        w.querySelector('#rpsAfter').hidden = false;
+        rpsBusy = false;
+    }, 2000);
+}
+function rpsOpen() {
+    rpsClose();
+    const c = cur(), w = document.createElement('div');
+    w.id = 'rps';
+    w.className = 'rps';
+    w.setAttribute('role', 'dialog');
+    w.setAttribute('aria-modal', 'true');
+    w.setAttribute('aria-label', '猜拳');
+    try {
+        const cs = getComputedStyle(document.getElementById('app'));
+        w.style.backgroundColor = cs.backgroundColor;
+        w.style.backgroundImage = cs.backgroundImage;
+    }
+    catch (e) { }
+    w.innerHTML = '<div class="rps-page"><div class="ph2"><button type="button" class="ib" data-rps="back" aria-label="返回">‹</button><h1>猜拳</h1></div>' +
+        '<div class="rps-vs"><div class="rps-side"><div class="rps-nm">' + esc((c && c.name) || '對方') + '</div><div class="rps-hand" id="rpsTa">' + RPS_ICO.q + '</div></div><div class="rps-x">VS</div><div class="rps-side"><div class="rps-nm">' + esc(S.me || '我') + '</div><div class="rps-hand" id="rpsMe">' + RPS_ICO.q + '</div></div></div>' +
+        '<div class="rps-msg" id="rpsMsg" role="status" aria-live="polite">選一個出拳吧</div>' +
+        '<div class="rps-pick" id="rpsPick">' + RPS_H.map((h, n) => '<button type="button" class="rps-b" data-rps="pick" data-idx="' + n + '"><span>' + RPS_ICO[h.k] + '</span><small>' + h.n + '</small></button>').join('') + '</div>' +
+        '<div class="rps-after" id="rpsAfter" hidden><button type="button" class="btn s" data-rps="again">再來一局</button><button type="button" class="btn" data-rps="back">返回聊天室</button></div></div>';
+    w.addEventListener('click', e => {
+        const b = e.target.closest('[data-rps]');
+        if (!b)
+            return;
+        const a = b.dataset.rps;
+        if (a === 'back')
+            rpsClose();
+        else if (a === 'again')
+            rpsReset();
+        else if (a === 'pick')
+            rpsPlay(+b.dataset.idx);
+    });
+    rpsKey = e => { if (e.key === 'Escape')
+        rpsClose(); };
+    document.addEventListener('keydown', rpsKey);
+    document.body.appendChild(w);
+}

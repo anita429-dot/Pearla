@@ -44,7 +44,7 @@ const momCTime = t => { const d = new Date(t); return (d.getMonth() + 1) + '/' +
 let momSel = null;
 const momLine = (m, pid, isRep) => {
     const sel = !!(momSel && m.id && momSel.mid === m.id && momSel.pid === pid), k = pid + '|' + m.id, bar = sel ? '<div class="mom-cbar"><button type="button" data-a="momcmdel" data-i="' + k + '">刪除</button><button type="button" data-a="momcedit" data-i="' + k + '">編輯</button><button type="button" data-a="momcsx" aria-label="取消">×</button></div>' : '';
-    return '<div class="mom-cw">' + bar + '<div class="mom-cl' + (isRep ? ' rp' : '') + (sel ? ' sel' : '') + '"><div class="mom-ct"' + (m.id && pid ? ' data-a="momcsel" data-i="' + k + '"' : '') + '><b>' + esc(m.n) + '</b>' + (isRep && m.rt ? ' 回覆 <b>' + esc(m.rt) + '</b>' : '') + '：' + esc(m.x || '') + (m.img ? '<img class="mom-cimg" src="' + imgSrc(m.img) + '" alt="">' : '') + (m.t ? '<span class="mom-cts">' + momCTime(m.t) + '</span>' : '') + '</div>' + (m.id && pid ? '<button type="button" class="mom-rpb" data-a="momrep" data-i="' + k + '">回覆</button>' : '') + '</div></div>';
+    return '<div class="mom-cw">' + bar + '<div class="mom-cl' + (isRep ? ' rp' : '') + (sel ? ' sel' : '') + '"><div class="mom-ct"' + (m.id && pid ? ' data-a="momcsel" data-i="' + k + '"' : '') + '><span class="mom-cn"><b>' + esc(m.n) + '</b>' + (isRep && m.rt ? ' 回覆 <b>' + esc(m.rt) + '</b>' : '') + '：</span><div class="mom-cc">' + esc(m.x || '') + (m.img ? '<img class="mom-cimg" src="' + imgSrc(m.img) + '" alt="">' : '') + (m.t ? '<span class="mom-cts">' + momCTime(m.t) + '</span>' : '') + '</div></div>' + (m.id && pid ? '<button type="button" class="mom-rpb" data-a="momrep" data-i="' + k + '">回覆</button>' : '') + '</div></div>';
 };
 document.addEventListener('click', e => { if (!momSel || e.target.closest('.mom-cw'))
     return; momSel = null; try {
@@ -73,7 +73,7 @@ const momFind = id => S.moments.find(x => x.id === id) || ((window.DD && DD.rec 
 function momCSync() { document.querySelectorAll('.mom-cin').forEach(e => { const p = e.dataset.pid; if (p)
     momDrOf(p).x = e.value; }); }
 /* 點留言圖示／回覆鍵＝點該貼文的輸入框：捲到輸入框的位置並開始輸入 */
-function momFocusIn(pid) {
+function momFocusIn(pid, keepTop) {
     const v = $('#v'), e = document.querySelector('.mom-cin[data-pid="' + pid + '"]');
     if (!e)
         return;
@@ -83,16 +83,28 @@ function momFocusIn(pid) {
         e.setSelectionRange(n, n);
     }
     catch (x) { }
+    /* 重畫後（選完表情等）讓輸入框停在螢幕上原本的位置，不要往上或往下跳 */
+    if (keepTop != null) {
+        const hold = () => { const q = document.querySelector('.mom-cin[data-pid="' + pid + '"]'); if (!q)
+            return; const d = q.getBoundingClientRect().top - keepTop; if (Math.abs(d) > 1)
+            v.scrollTop += d; };
+        hold();
+        [0, 120, 400].forEach(ms => setTimeout(hold, ms));
+        return;
+    }
+    /* 輸入框（含「回覆誰」、表情包預覽）的底邊貼在鍵盤上緣：鍵盤升起、視窗縮小的過程中再對位幾次 */
     const go = () => { try {
-        const box = e.closest('.mom-cbox') || e, r = box.getBoundingClientRect(), vr = v.getBoundingClientRect(), room = Math.min(vr.height * .45, 260);
-        if (r.bottom > vr.bottom - room || r.top < vr.top + 8)
-            v.scrollTop += r.bottom - (vr.bottom - room);
+        const box = e.closest('.mom-cbox') || e, r = box.getBoundingClientRect(), vr = v.getBoundingClientRect(), vv = window.visualViewport, edge = Math.min(vr.bottom, vv ? vv.offsetTop + vv.height : innerHeight) - 6;
+        if (Math.abs(r.bottom - edge) > 2 && (r.bottom > edge || r.bottom < edge - 2))
+            v.scrollTop += r.bottom - edge;
     }
     catch (x) { } };
     go();
-    setTimeout(go, 350);
+    [120, 350, 700, 1000].forEach(ms => setTimeout(() => { if (document.activeElement === e) go(); }, ms));
 }
-function momCRender(pid) { const v = $('#v'), y = v.scrollTop; momCSync(); render(); v.scrollTop = y; momFocusIn(pid); }
+/* 呼叫前各 case 都已經 momCSync() 過；這裡不能再同步一次，不然剛加進草稿的表情文字會被舊輸入框的內容蓋掉 */
+/* toKb：按「回覆」這類要開始輸入的情況——輸入框要被帶到鍵盤正上方，不能用「停在原本螢幕位置」（輸入框原本在畫面外就永遠看不到） */
+function momCRender(pid, toKb) { const v = $('#v'), y = v.scrollTop, e0 = document.querySelector('.mom-cin[data-pid="' + pid + '"]'), top0 = e0 ? e0.getBoundingClientRect().top : null; render(); v.scrollTop = y; momFocusIn(pid, toKb ? null : top0); }
 function momCBox(p) {
     const d = momDrOf(p.id);
     return '<div class="mom-cbox">' + (d.rt ? '<div class="mom-cto"><span>回覆 ' + esc(d.rt) + '：' + esc(d.rx || '') + '</span><button type="button" data-a="momcrx" data-i="' + p.id + '" aria-label="取消回覆">×</button></div>' : '') + (d.img ? '<div class="mom-cpv"><img src="' + imgSrc(d.img) + '" alt=""><button type="button" data-a="momcimgx" data-i="' + p.id + '" aria-label="移除表情包">×</button></div>' : '') +
@@ -127,10 +139,15 @@ function vMom() {
     let body;
     /* 未讀：另一個分頁有新貼文／新回覆時，分頁上顯示小紅點；看到的分頁就算已讀 */
     const myP = all.filter(p => p.cid === 'me'), ctP = all.filter(p => p.cid !== 'me' && S.contacts.some(c => c.id === p.cid)), hasUs = l => l.some(p => Array.isArray(p.cmts) && p.cmts.some(m => m.us)), dots = { me: momTab !== 'me' && hasUs(myP), ct: momTab !== 'ct' && (ctP.some(p => !p.seen) || hasUs(ctP)) };
-    const tabs = '<div class="cards-top mom-sticky"><div class="stabs">' + [['me', '我的空間'], ['ct', '聯絡人貼文']].map(([k, n]) => '<button class="stab ' + (momTab === k ? 'on' : '') + '" data-a="momtab" data-i="' + k + '">' + n + (dots[k] ? '<i class="mom-dot" aria-label="有新內容"></i>' : '') + '</button>').join('') + '</div></div>';
+    const tabs = '<div class="cards-top mom-sticky"><div class="stabs">' + [['me', '我的空間'], ['ct', '聯絡人貼文'], ['fv', '收藏貼文']].map(([k, n]) => '<button class="stab ' + (momTab === k ? 'on' : '') + '" data-a="momtab" data-i="' + k + '">' + n + (dots[k] ? '<i class="mom-dot" aria-label="有新內容"></i>' : '') + '</button>').join('') + '</div></div>';
     if (momTab === 'me') {
         const l = all.filter(p => p.cid === 'me');
         body = momNewHtml() + (l.length ? l.map(p => '<div class="card mom-one" style="padding:4px 14px">' + momPost(p) + '</div>').join('') : '<div class="empty">你還沒有發布過貼文。</div>');
+    }
+    else if (momTab === 'fv') {
+        /* 收藏貼文：在貼文下方點 ☆ 收藏的貼文（我的、聯絡人的都會放進來）；取消 ☆ 就會從這裡移走 */
+        const l = all.filter(p => p.fav && (p.cid === 'me' || S.contacts.some(c => c.id === p.cid)));
+        body = l.length ? l.map(p => '<div class="card mom-one" style="padding:4px 14px">' + momPost(p) + '</div>').join('') : '<div class="empty">還沒有收藏的貼文。<br>在貼文下方點 ☆，就會收藏到這裡。</div>';
     }
     else {
         const l = all.filter(p => p.cid !== 'me' && S.contacts.some(c => c.id === p.cid));
@@ -141,7 +158,7 @@ function vMom() {
         body = l.length ? l.map(p => '<div class="card mom-one" style="padding:4px 14px">' + momPost(p) + '</div>').join('') : '<div class="empty">還沒有朋友圈貼文。<br>聯絡人發布的貼文會顯示在這裡。</div>';
     }
     {
-        const vis = momTab === 'me' ? myP : ctP;
+        const vis = momTab === 'me' ? myP : momTab === 'fv' ? all.filter(p => p.fav) : ctP;
         let chg = 0;
         vis.forEach(p => { (Array.isArray(p.cmts) ? p.cmts : []).forEach(m => { if (m.us) {
             m.us = 0;
@@ -633,3 +650,9 @@ document.addEventListener('keydown', e => { const t = e.target; if (e.key === 'E
     if (b)
         b.click();
 } });
+
+/* 留言輸入框有焦點時，#v 底部多留一段空間（見 fixes.css 最後一段），輸入框才有辦法貼到鍵盤上緣 */
+document.addEventListener('focusin', e => { if (e.target && e.target.classList && e.target.classList.contains('mom-cin'))
+    document.documentElement.classList.add('mom-typing'); });
+document.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!(a && a.classList && a.classList.contains('mom-cin')))
+    document.documentElement.classList.remove('mom-typing'); }, 250));

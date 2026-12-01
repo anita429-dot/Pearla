@@ -157,7 +157,7 @@
             return;
         }
         if (t.id === 'abn') {
-            t.value = t.value.replace(/\D/g, '').slice(0, 15);
+            { const v = t.value.replace(/\D/g, '').slice(0, 15); if (v !== t.value) t.value = v; }
             abN = t.value;
             return;
         }
@@ -166,7 +166,8 @@
             return;
         }
         if (t.id === 'mh1' || t.id === 'mh2') {
-            t.value = t.value.replace(/\D/g, '').slice(0, 15);
+            /* 只有內容真的需要改（貼上非數字、超過 15 位）才寫回；每次都寫回會讓 iOS 重設游標，快速連按時會漏字或亂序 */
+            { const v = t.value.replace(/\D/g, '').slice(0, 15); if (v !== t.value) t.value = v; }
             if (t.id === 'mh1')
                 mhN1 = t.value;
             else
@@ -183,6 +184,16 @@
         }
         if (t.id === 'mhnote') {
             mhNote = t.value;
+            return;
+        }
+        if (t.id === 'gq') {
+            gq = t.value;
+            const r = $('#gres'), m = $('#gmain'), on = gq.trim();
+            if (r && m) {
+                r.innerHTML = on ? gres() : '';
+                r.style.display = on ? '' : 'none';
+                m.style.display = on ? 'none' : '';
+            }
             return;
         }
         if (t.id === 'cq') {

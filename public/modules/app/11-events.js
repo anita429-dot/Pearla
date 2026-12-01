@@ -258,6 +258,7 @@ document.addEventListener('click', e => {
             closeSheet();
             break;
         case 'lcemo':
+            lrT = null;
             lcSync();
             lcE = { scope: 'e', cat: null };
             lcEmoSheet();
@@ -272,6 +273,10 @@ document.addEventListener('click', e => {
             lcEmoSheet();
             break;
         case 'lcback':
+            if (lrT) {
+                lrBack();
+                break;
+            }
             lcSheet();
             break;
         case 'lctab':
@@ -287,6 +292,17 @@ document.addEventListener('click', e => {
         }
         case 'lcpick': {
             const k = S.cards.find(x => x.id === i);
+            if (k && lrT) {
+                const id = lrT;
+                if (k.img)
+                    (mailDraftImgs[id] = mailDraftImgs[id] || []).push(k.img);
+                else {
+                    const cu = mailDraft[id] || '';
+                    mailDraft[id] = cu + (cu && !/\s$/.test(cu) ? ' ' : '') + k.text;
+                }
+                lrBack();
+                break;
+            }
             if (!k || !lcD)
                 break;
             if (k.img)
@@ -344,6 +360,22 @@ document.addEventListener('click', e => {
             closeSheet();
             render();
             break;
+        case 'lremo':
+            lrKeep();
+            lrT = i;
+            lcE = { scope: 'e', cat: null };
+            lcEmoSheet();
+            break;
+        case 'lrimgx': {
+            lrKeep();
+            const [rid, rn] = String(i).split('|');
+            if (mailDraftImgs[rid])
+                mailDraftImgs[rid].splice(+rn, 1);
+            const st = $('#v').scrollTop;
+            render();
+            $('#v').scrollTop = st;
+            break;
+        }
         case 'lrep':
             mailRep[i] = !mailRep[i];
             render();
@@ -413,6 +445,7 @@ document.addEventListener('click', e => {
             mailRepEdit = i;
             mailReplyId = null;
             mailDraft[i] = r.text;
+            mailDraftImgs[i] = (r.imgs || []).slice();
             const st = $('#v').scrollTop;
             render();
             $('#v').scrollTop = st;
@@ -424,6 +457,7 @@ document.addEventListener('click', e => {
         }
         case 'lrecancel': {
             delete mailDraft[mailRepEdit];
+            delete mailDraftImgs[mailRepEdit];
             mailRepEdit = null;
             const st = $('#v').scrollTop;
             render();
@@ -431,7 +465,7 @@ document.addEventListener('click', e => {
             break;
         }
         case 'lresave': {
-            const L = S.letters.find(x => x.id === mailRepEdit), r = L && (L.replies || [])[0], v = (mailDraft[mailRepEdit] || '').trim();
+            const L = S.letters.find(x => x.id === mailRepEdit), r = L && (L.replies || [])[0], v = (mailDraft[mailRepEdit] || '').trim(), rimgs = (mailDraftImgs[mailRepEdit] || []).slice();
             if (!r) {
                 mailRepEdit = null;
                 render();
@@ -444,13 +478,15 @@ document.addEventListener('click', e => {
                 render();
                 break;
             }
-            if (!v) {
+            if (!v && !rimgs.length) {
                 toast('回信不能是空的');
                 break;
             }
             r.text = v;
+            r.imgs = rimgs;
             r.edited = Date.now();
             delete mailDraft[mailRepEdit];
+            delete mailDraftImgs[mailRepEdit];
             mailRepEdit = null;
             save();
             const st = $('#v').scrollTop;
@@ -460,7 +496,7 @@ document.addEventListener('click', e => {
             break;
         }
         case 'lrsend': {
-            const L = S.letters.find(x => x.id === mailReplyId), v = (mailDraft[mailReplyId] || '').trim();
+            const L = S.letters.find(x => x.id === mailReplyId), v = (mailDraft[mailReplyId] || '').trim(), rimgs = (mailDraftImgs[mailReplyId] || []).slice();
             if (!L)
                 break;
             if ((L.replies || []).length) {
@@ -469,12 +505,13 @@ document.addEventListener('click', e => {
                 render();
                 break;
             }
-            if (!v) {
+            if (!v && !rimgs.length) {
                 toast('回信還沒有內容');
                 break;
             }
-            L.replies = [{ t: Date.now(), text: v }];
+            L.replies = [{ t: Date.now(), text: v, imgs: rimgs }];
             delete mailDraft[mailReplyId];
+            delete mailDraftImgs[mailReplyId];
             mailReplyId = null;
             save();
             const st = $('#v').scrollTop;
@@ -539,6 +576,10 @@ document.addEventListener('click', e => {
         }
         case 'feedopen':
             feedSheet();
+            break;
+        case 'rpsopen':
+            closeSheet();
+            rpsOpen();
             break;
         case 'feedselect':
             feedKitchenFood(i);
@@ -1368,7 +1409,10 @@ document.addEventListener('click', e => {
             break;
         case 'cicropx':
             ciCrop = null;
-            conInfoSheet(i);
+            if (i === 'mom')
+                closeSheet();
+            else
+                conInfoSheet(i);
             break;
         case 'cigear':
             ciSettings(i);
@@ -1879,14 +1923,47 @@ document.addEventListener('click', e => {
             break;
         case 'sgo': {
             const d = $('#sd').value, k = $('#sk').value.trim();
-            const m = ms(S.cur).find(x => (!d || new Date(x.t).toLocaleDateString('sv') === d) && (!k || (x.x || '').includes(k)));
-            if (!m)
+            if (!d && !k) {
+                toast('請選擇日期或輸入關鍵字');
+                break;
+            }
+            const r = ms(S.cur).filter(x => !(S.hideNote && x.f === 'sys' && (x.go || x.lp)) && (!d || new Date(x.t).toLocaleDateString('sv') === d) && (!k || (x.x || '').includes(k))).map(x => x.id);
+            chS.r = r;
+            chS.n = r.length - 1;
+            chsNavRefresh();
+            if (!r.length)
                 toast('沒有符合的訊息');
             else {
-                jump = m.id;
+                jump = r[r.length - 1];
                 closeSheet();
                 paint();
             }
+            break;
+        }
+        case 'sprev':
+        case 'snext': {
+            if (!chS.r || !chS.r.length)
+                break;
+            const live = new Set(ms(S.cur).map(x => x.id)), cur0 = chS.r[Math.min(Math.max(chS.n == null ? chS.r.length - 1 : chS.n, 0), chS.r.length - 1)];
+            chS.r = chS.r.filter(id => live.has(id));
+            if (!chS.r.length) {
+                chsNavRefresh();
+                toast('沒有符合的訊息');
+                break;
+            }
+            let n = chS.r.indexOf(cur0);
+            if (n < 0)
+                n = chS.r.length - 1;
+            n += a === 'sprev' ? -1 : 1;
+            if (n < 0 || n > chS.r.length - 1) {
+                chS.n = Math.min(Math.max(n, 0), chS.r.length - 1);
+                chsNavRefresh();
+                break;
+            }
+            chS.n = n;
+            chsNavRefresh();
+            jump = chS.r[n];
+            paint();
             break;
         }
         case 'cimg':
@@ -2047,6 +2124,25 @@ document.addEventListener('click', e => {
             selC = [];
             render();
             break;
+        case 'gjump': {
+            const [gid, kid] = String(i).split('|'), g = S.cats.find(x => x.id === gid);
+            if (!g)
+                break;
+            gq = '';
+            cq = '';
+            bigOpen = bigOf(g);
+            selCat = g.id;
+            catsOpen = true;
+            delMode = false;
+            selC = [];
+            render();
+            setTimeout(() => { const el = kid ? document.querySelector('[data-i="' + kid + '"]') : null, row = el && (el.closest('.ci') || el), tg = row || document.querySelector('.big-wrap.open'); if (tg && tg.scrollIntoView)
+                tg.scrollIntoView({ block: 'center' }); if (row) {
+                row.classList.add('gflash');
+                setTimeout(() => row.classList.remove('gflash'), 1800);
+            } }, 60);
+            break;
+        }
         case 'bigtog':
             bigOpen = bigOpen === i ? null : i;
             selCat = null;
@@ -2681,7 +2777,7 @@ document.addEventListener('click', e => {
             break;
         case 'momcover': {
             if (!S.momCover) {
-                pick(f => rd(f, 1000, u => { S.momCover = u; save(); render(); }));
+                pick(f => coverCrop(f, 'mom'));
                 break;
             }
             sheet('朋友圈封面', '<button class="btn s" style="width:100%;margin:0 0 8px" data-a="momcpick">更換圖片</button><button class="btn d" style="width:100%;margin:0 0 8px" data-a="momcdel">移除封面</button><button class="btn" style="width:100%;margin:0" data-a="close">取消</button>', 1);
@@ -2689,7 +2785,7 @@ document.addEventListener('click', e => {
         }
         case 'momcpick':
             closeSheet();
-            pick(f => rd(f, 1000, u => { S.momCover = u; save(); render(); }));
+            pick(f => coverCrop(f, 'mom'));
             break;
         case 'momcdel':
             S.momCover = '';
@@ -3070,7 +3166,7 @@ document.addEventListener('click', e => {
             d.rt = t.n;
             d.rx = t.x || (t.img ? '[表情包]' : '');
             d.rcid = t.cid || null;
-            momCRender(pid);
+            momCRender(pid, true);
             break;
         }
         case 'momcrx': {

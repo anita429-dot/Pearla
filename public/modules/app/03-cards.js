@@ -85,6 +85,38 @@ function catEditSheet() { const base = (kind === 'other' && oPage) ? ocats(oPage
 const insSeg = () => '<div class="seg">' + [['mem', '記憶字卡'], ['ext', '提取字卡']].map(([k, n]) => '<button class="' + (kind === k ? 'on' : '') + '" data-a="ikind" data-i="' + k + '">' + n + '<span class="sw ' + (scOff(k, 'e', S.cur) ? '' : 'on') + '" role="switch" aria-label="啟用或停用" data-a="isw" data-i="' + k + '"></span></button>').join('') + '</div>';
 let recAllKeys = [];
 const mailIds = () => { const all = S.letters || [], got = all.filter(x => x.from === 'ta'); return (mailTab === 'w' ? all.filter(x => x.from === 'me' && x.cid === S.cur) : mailTab === 'r' ? got : got.filter(x => x.star || mailKeep[x.id])).map(x => x.id); };
+/* 常用：搜尋框（共用／專屬各搜自己的）。搜得到小分類名字或字卡內容；每筆兩行：
+   小分類：大分類名字／小分類．小分類名字　字卡：大分類名字-小分類名字／字卡．字卡內容 */
+function gres() {
+    const q = gq.trim().toLowerCase();
+    if (!q)
+        return '';
+    const has = t => String(t == null ? '' : t).toLowerCase().includes(q);
+    const hl = t => { t = String(t == null ? '' : t); const lo = t.toLowerCase(); if (lo.length !== t.length)
+        return esc(t); let r = '', p = 0, i = lo.indexOf(q); while (i >= 0) {
+        r += esc(t.slice(p, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>';
+        p = i + q.length;
+        i = lo.indexOf(q, p);
+    } return r + esc(t.slice(p)); };
+    const MAX = 200, out = [];
+    let total = 0;
+    bigList().forEach(b => {
+        S.cats.filter(x => x.sc === scope && kc(x) === 'card' && (scope !== 'e' || x.own === S.cur) && bigOf(x) === b.id).sort((x, y) => (y.un || 0) - (x.un || 0)).forEach(g => {
+            const bn = esc(bigName(b));
+            if (has(g.name)) {
+                total++;
+                if (out.length < MAX)
+                    out.push('<div class="gr-i" data-a="gjump" data-i="' + g.id + '"><div class="gr-p">' + bn + '</div><div class="gr-t">小分類．' + hl(g.name) + '</div></div>');
+            }
+            S.cards.filter(k => k.cat === g.id && has(k.text)).forEach(k => {
+                total++;
+                if (out.length < MAX)
+                    out.push('<div class="gr-i' + (k.on ? '' : ' off') + '" data-a="gjump" data-i="' + g.id + '|' + k.id + '"><div class="gr-p">' + bn + '-' + esc(g.name) + '</div><div class="gr-t">字卡．' + hl(k.text) + '</div></div>');
+            });
+        });
+    });
+    return out.length ? out.join('') + (total > MAX ? '<p class="hint" style="margin:8px 12px">只顯示前 ' + MAX + ' 筆，請輸入更多字縮小範圍。</p>' : '') : '<div class="empty">沒有符合的小分類或字卡。</div>';
+}
 function cres() {
     const l = cresList();
     const row = k => { const no = S.cards.filter(x => x.cat === k.cat).indexOf(k) + 1, inner = '<span class="cno">' + no + '</span><span class="grow">' + esc(k.text) + '<small>' + esc((S.cats.find(c => c.id === k.cat) || {}).name || '') + '</small></span>'; return delMode ? '<div class="ci" data-a="cs" data-i="' + k.id + '"><span class="ck ' + (selC.includes(k.id) ? 'on' : '') + '"></span>' + inner + '</div>' : '<div class="ci ' + (k.on ? '' : 'off') + '">' + inner + '<button class="ib" data-a="ce" data-i="' + k.id + '">' + PEN + '</button><button class="sw ' + (k.on ? 'on' : '') + '" data-a="ct" data-i="' + k.id + '"></button></div>'; };
@@ -121,13 +153,14 @@ const vCards = () => {
     const offHint = (scope === 's' || scope === 'e') && scOff(kind, scope, S.cur) ? '<p class="hint" style="margin:-2px 2px 8px;color:#bf7181">已停用：「' + esc(cur().name) + '」不會抽取' + (INS(kind) ? '' : (scope === 's' ? '共用' : '專屬')) + KN[kind] + '。</p>' : '';
     if (kind === 'card') {
         const hint = '<p class="hint">每次抽取獨立、機會均等，可重複抽到同一張；不做保底、補償或排除。專屬字卡屬於目前的聯絡人，切換聯絡人會跟著切換。</p>', inner = b => '<div class="big-body">' + bar + '<div id="cres" style="' + (on ? '' : 'display:none') + '">' + (on ? cres() : '') + '</div><div id="cmain" style="' + (on ? 'display:none' : '') + '">' + (c ? cardList(c) + addRow(c) : '<div class="empty">這個大分類還沒有小分類，點上面的「＋ 新分類」新增。</div>') + hint + '</div>' + '</div>', rows = bigList().map((b, bi) => { const op = b.id === bigOpen, tn = b.un ? 'btu' : (bi % 2 ? 'bt2' : 'bt1'), sm = S.cats.filter(x => x.sc === scope && kc(x) === 'card' && (scope !== 'e' || x.own === S.cur) && bigOf(x) === b.id), allOff = sm.length > 0 && sm.every(x => !x.on), W = 124, row0 = '<div class="srow big-row' + (allOff ? ' bigoff' : '') + '" data-a="bigtog" data-i="' + b.id + '"><b class="big-nm">' + esc(bigName(b)) + '</b>' + (allOff ? '<span class="big-offtag">已停用</span>' : '') + (b.un ? '' : '<button class="ib big-pen" data-a="bigren" data-i="' + b.id + '" aria-label="編輯名稱">' + PEN + '</button>') + '<span class="grow"></span><span class="big-chev">' + (op ? '▾' : '▸') + '</span>' + (b.un ? '<span class="big-ph"></span>' : '<button class="ib mv bigmv" data-a="bigmv" aria-label="長按 0.5 秒後上下拖曳排序">⇅</button>') + '</div>', row = '<div class="big-swipe" style="--w:' + W + 'px" data-w="' + W + '">' + row0 + '<div class="big-acts"><button class="big-act off" data-a="bigoff" data-i="' + b.id + '">' + (allOff ? '啟用' : '停用') + '</button>' + (b.un ? '<button class="big-act del" data-a="bigclr" data-i="' + b.id + '">清空</button>' : '<button class="big-act del" data-a="bigdel" data-i="' + b.id + '">刪除</button>') + '</div></div>'; return '<div class="big-wrap ' + tn + (op ? ' open' : '') + '" data-b="' + b.id + '">' + (op ? '<div class="stickh big-stick"><div class="big-tintbox">' + row + sb + '</div></div>' + inner(b) : row) + '</div>'; }).join('');
-        return '<div class="cards-top cards-unified big-top"><div class="cards-title">' + title + '</div>' + tabs + seg + offHint + '</div><div class="card big-list" style="padding:0">' + rows + '</div><div class="big-newrow"><button class="btn" data-a="bigbat">一鍵添加</button><button class="btn s" data-a="bignew">＋ 新增大分類</button></div>';
+        const gon = !!gq.trim();
+        return '<div class="cards-top cards-unified big-top"><div class="cards-title">' + title + '</div>' + tabs + seg + offHint + '<div class="sbrow gq-row"><input id="gq" placeholder="搜尋' + (scope === 's' ? '共用' : '專屬') + '小分類、字卡" value="' + esc(gq) + '"></div></div><div id="gres" class="card gres" style="' + (gon ? '' : 'display:none') + '">' + (gon ? gres() : '') + '</div><div id="gmain" style="' + (gon ? 'display:none' : '') + '"><div class="card big-list" style="padding:0">' + rows + '</div><div class="big-newrow"><button class="btn" data-a="bigbat">一鍵添加</button><button class="btn s" data-a="bignew">＋ 新增大分類</button></div></div>';
     }
     return '<div class="cards-top cards-unified"><div class="cards-title">' + title + '</div>' + tabs + seg + offHint + sb + bar + '</div><div id="cres" style="' + (on ? '' : 'display:none') + '">' + (on ? cres() : '') + '</div><div id="cmain" style="' + (on ? 'display:none' : '') + '">' + (c ? (kind === 'emoji' ? egrid(c) : cardList(c)) : '<div class="empty">還沒有分類。</div>') + (c ? addRow(c) : '') + '<p class="hint">' + (INS(kind) ? '靈感拾取的內容屬於目前的聯絡人，各聯絡人之間不通用，切換聯絡人會跟著切換。' : '每次抽取獨立、機會均等，可重複抽到同一張；不做保底、補償或排除。專屬字卡屬於目前的聯絡人，切換聯絡人會跟著切換。') + '</p></div>';
 };
 let mailOpen = false, mailTab = 'w', mailRep = {}, pokeBusy = {};
-let rQ = '', typingQ = {}, mailKeep = {}, keepSet = null, pendingChange = null, cpk = null, mailEdit = false, mailSel = [], mailReplyId = null, mailRepEdit = null, mailDraft = {}, recOpen = false, recEdit = false, recSel = [], recPage = null, recFav = 'h', recSeen = {}, qaTab = 'single', qaAdd = null, qaEditMode = false, qcSel = null, qd = { q: '', o: '', aq: '', ao: '', sv: '' }, qcSels = [], qaConfirm = null, qtDraft = null;
-let bigOpen = null, sTab = 0, sQ = '', sPage = null, delMode = false, cq = '', catsOpen = true, actsOpen = true, selC = [], oPage = null, addContact = false, moodEditMode = false, moodDraft = null;
+let rQ = '', typingQ = {}, mailKeep = {}, keepSet = null, pendingChange = null, cpk = null, mailEdit = false, mailSel = [], mailReplyId = null, mailRepEdit = null, mailDraft = {}, mailDraftImgs = {}, recOpen = false, recEdit = false, recSel = [], recPage = null, recFav = 'h', recSeen = {}, qaTab = 'single', qaAdd = null, qaEditMode = false, qcSel = null, qd = { q: '', o: '', aq: '', ao: '', sv: '' }, qcSels = [], qaConfirm = null, qtDraft = null;
+let gq = '', bigOpen = null, sTab = 0, sQ = '', sPage = null, delMode = false, cq = '', catsOpen = true, actsOpen = true, selC = [], oPage = null, addContact = false, moodEditMode = false, moodDraft = null;
 const SETS = [
     ['一般', [['聊天室回覆設置', '被動回覆的時間、條數與各類型機率', 'r1'], ['聊天室其他設置', '通話與狀態設定', 'chatother'], ['靈感拾取', '記憶字卡與提取字卡的功能設置', 'inspset'], ['學習進度', '學習進度的判定時間、機率與熟練度變化', 'lpset'], ['朋友圈設置', '當前聯絡人發文、貼圖牆、貼圖回覆與留言設置', 'f'], ['信箱設置', '主動寫信與信件回覆的機率、信件內容', 'l'], ['每日留言與今日心情', '每日留言抽取與今日心情設定', 'daily'], ['通知設置', '聊天室通知的開關與提示音效', 'nt'], ['互動設置', '更多互動設定（之後增加）', 'r3']]],
     ['美化', [['主題', '', 'bgtheme'], ['統一更改', '', 'bgall'], ['主頁', '', 'bghome'], ['聯絡人介面', '', 'bgcontacts'], ['聊天室介面', '', 'bgchat'], ['字卡介面', '', 'bgcards'], ['設定介面', '', 'bgset']]],
@@ -448,6 +481,8 @@ function render() {
         v.style.backgroundColor = (bi && tab !== 'cards') ? '' : bgCol();
         v.style.backgroundSize = '';
         const app = $('#app');
+        /* 霧海預設背景：主頁左右滑動時，背景跟著同方向慢慢移動（有自訂背景圖或其他主題就不套用） */
+        document.documentElement.classList.toggle('bgpar', !bi && isG() && !curDef().skin);
         app.style.backgroundImage = bg;
         app.style.backgroundColor = bgCol();
         app.style.backgroundSize = 'cover';

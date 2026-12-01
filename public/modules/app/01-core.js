@@ -545,7 +545,6 @@ const FONTS = [
     { g: '可愛', id: 'huninn', name: '粉圓體', stack: '"Huninn"', gf: 'Huninn' },
     { g: '可愛', id: 'chiron', name: '昭源圓體', stack: '"Chiron GoRound TC"', gf: 'Chiron+GoRound+TC:wght@400;500' },
     { g: '可愛', id: 'jason', name: '清松手寫體1', stack: '"PearlaJason"', local: 'assets/fonts/JasonHandwriting1.woff', fam: 'PearlaJason' },
-    { g: '優雅', id: 'yuluo', name: '辰宇落雁體', stack: '"PearlaYuluo"', local: 'assets/fonts/ChenYuluoyan-2_0-Thin.woff', fam: 'PearlaYuluo', adj: '118%' },
     { g: '優雅', id: 'notoserif', name: '思源宋體', stack: '"Noto Serif TC"', gf: 'Noto+Serif+TC:wght@400;500' },
     { g: '優雅', id: 'wenkai', name: '霞鶩文楷', stack: '"LXGW WenKai TC"', gf: 'LXGW+WenKai+TC' },
     { g: '古風', id: 'cactus', name: '仙人掌明體', stack: '"Cactus Classical Serif"', gf: 'Cactus+Classical+Serif' },
@@ -697,14 +696,25 @@ function chatSheet(html) {
             requestAnimationFrame(() => { ec.scrollLeft = kl; });
         }
     }
-    /* 浮窗往上抬到比輸入列高（聊天室）；其他頁面維持原位 */
+    /* 浮窗往上抬到比輸入列高：聊天室的輸入列、朋友圈的留言列、信箱的回信框；其他地方維持原位。
+       下緣用「目前看得到的區域底部」（鍵盤開著時就是鍵盤上緣），所以鍵盤開或收都不會算錯。 */
     let b = 70;
     try {
-        const fm = $('#f');
-        if (fm && tab === 'chat') {
-            const r = fm.getBoundingClientRect();
-            if (r.height > 0)
-                b = Math.round(innerHeight - r.top + 8);
+        let fm = null;
+        if (tab === 'chat')
+            fm = $('#f');
+        else if (typeof momEmo !== 'undefined' && momEmo && momEmo.ctx === 'c')
+            fm = document.querySelector('.mom-cin[data-pid="' + momEmo.pid + '"]');
+        else if (typeof lrT !== 'undefined' && lrT)
+            fm = $('#lrt');
+        if (fm) {
+            const r = fm.closest('.mom-crow') ? fm.closest('.mom-crow').getBoundingClientRect() : fm.getBoundingClientRect(), vv = window.visualViewport, edge = vv ? vv.offsetTop + vv.height : innerHeight;
+            if (r.height > 0) {
+                const nb = Math.max(70, Math.round(edge - r.top + 8)), bx = sh.querySelector('.box'), bh = Math.max(bx ? bx.getBoundingClientRect().height : 0, 340); /* 表情浮窗稍後會被加上 emo 而變高（約 340），所以一律用 340 保守估計 */
+                /* 輸入框上方放得下整個浮窗才貼上去；放不下（輸入框在畫面上半部）就維持貼底，不要被擠出畫面 */
+                if (edge - nb - bh >= 8)
+                    b = nb;
+            }
         }
     }
     catch (e) { }
@@ -713,7 +723,7 @@ function chatSheet(html) {
 function moreSheet() {
     let b = '';
     if (mTab === 'interact')
-        b = '<div class="chat-pop-cats"><button class="on" data-a="mt" data-i="interact">互動</button><button data-a="mt" data-i="tool">工具</button></div><div class="chat-pop-grid sm"><button class="pop-action" data-a="patopen"><span class="pat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11V6.5a1.5 1.5 0 0 1 3 0V11"/><path d="M10 10V4.8a1.5 1.5 0 0 1 3 0V11"/><path d="M13 10V6a1.5 1.5 0 0 1 3 0v6"/><path d="M16 11V8.5a1.5 1.5 0 0 1 3 0v5.2c0 4.1-2.4 6.3-6.3 6.3h-1.2c-2.3 0-3.5-1.1-4.7-2.6L4 14.3a1.5 1.5 0 0 1 2.3-1.9L7 13.1"/></svg></span><small>拍一拍</small></button><button class="pop-action" data-a="avopen"><span class="pat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20c.6-3.6 3.5-5.6 7.2-5.6s6.6 2 7.2 5.6"/></svg></span><small>頭像</small></button><button class="pop-action" data-a="feedopen"><span class="pat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v6a2 2 0 0 0 4 0V3M9 3v18"/><path d="M17 21V3c-2.2 1.2-3.5 3.8-3.5 7 0 1.6.9 2.5 3.5 2.5"/></svg></span><small>餵食</small></button></div>';
+        b = '<div class="chat-pop-cats"><button class="on" data-a="mt" data-i="interact">互動</button><button data-a="mt" data-i="tool">工具</button></div><div class="chat-pop-grid sm"><button class="pop-action" data-a="patopen"><span class="pat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11V6.5a1.5 1.5 0 0 1 3 0V11"/><path d="M10 10V4.8a1.5 1.5 0 0 1 3 0V11"/><path d="M13 10V6a1.5 1.5 0 0 1 3 0v6"/><path d="M16 11V8.5a1.5 1.5 0 0 1 3 0v5.2c0 4.1-2.4 6.3-6.3 6.3h-1.2c-2.3 0-3.5-1.1-4.7-2.6L4 14.3a1.5 1.5 0 0 1 2.3-1.9L7 13.1"/></svg></span><small>拍一拍</small></button><button class="pop-action" data-a="avopen"><span class="pat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20c.6-3.6 3.5-5.6 7.2-5.6s6.6 2 7.2 5.6"/></svg></span><small>頭像</small></button><button class="pop-action" data-a="feedopen"><span class="pat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v6a2 2 0 0 0 4 0V3M9 3v18"/><path d="M17 21V3c-2.2 1.2-3.5 3.8-3.5 7 0 1.6.9 2.5 3.5 2.5"/></svg></span><small>餵食</small></button><button class="pop-action" data-a="rpsopen"><span class="pat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6.5" r="2.4"/><circle cx="6" cy="17.5" r="2.4"/><path d="M8 8l12 9M8 16L20 7"/></svg></span><small>猜拳</small></button></div>';
     else
         b = '<div class="chat-pop-cats"><button data-a="mt" data-i="interact">互動</button><button class="on" data-a="mt" data-i="tool">工具</button></div><div class="chat-pop-grid sm"><button class="pop-action" data-a="qn"><span class="pat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5h6V7H9z"/><path d="M8.5 11.5l1.2 1.2 2-2.2M13.5 12h2.5M8.5 16.5l1.2 1.2 2-2.2M13.5 17h2.5"/></svg></span><small>問卷</small></button><button class="pop-action" data-a="askopen"><span class="pat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v11H11l-5.5 3v-3H4z"/><path d="M10 9.5a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.2M12 14.3v.1"/></svg></span><small>問問他</small></button><button class="pop-action" data-a="hidenote"><span class="pat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>' + (S.hideNote ? '<path d="M4 4l16 16"/>' : '') + '</svg></span><small>' + (S.hideNote ? '顯示通知' : '隱藏通知') + '</small></button><button class="pop-action" data-a="xstart"><span class="pat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10M8 10.5l4 4 4-4"/><path d="M5 15.5V19h14v-3.5"/></svg></span><small>導出聊天紀錄</small></button></div>';
     chatSheet(b);
