@@ -4,7 +4,7 @@
    - 有網路時，網頁與程式優先拿最新版（拿到就更新快取）；沒網路才用快取
    快取版本 VERSION 不用手動改：部署到 GitHub Pages 時，workflow 會自動換成這次提交的編號。
    本機測試時維持 pearla-dev 即可。
-   內建字體（辰宇落雁體、清松手寫體）不在預先快取清單裡：使用者第一次選用時，由 01-core.js 的 loadLocalFont 下載並存進 pearla-fonts；
+   內建字體（清松手寫體）不在預先快取清單裡：使用者第一次選用時，由 01-core.js 的 loadLocalFont 下載並存進 pearla-fonts；
    換版本時 pearla-fonts 會保留，所以字體不會因為更新而重新下載 */
 const VERSION = 'pearla-dev';
 const FONT_CACHE = 'pearla-fonts';
@@ -12,7 +12,7 @@ const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
   'styles/base.css', 'styles/features.css', 'styles/glass.css', 'styles/journal.css', 'styles/moon.css',
   'styles/pixel.css', 'styles/cat.css', 'styles/doodle.css', 'styles/splash.css', 'styles/fixes.css', 'styles/responsive.css', 'modules/profile.css',
-  'modules/splash.js', 'modules/fixes.js', 'modules/diagnose.js', 'modules/anniversary.js', 'modules/doodle.js', 'modules/data-usage.js', 'modules/profile.js',
+  'modules/ripple-engine.js', 'modules/glass-ripple.js', 'modules/splash.js', 'modules/fixes.js', 'modules/diagnose.js', 'modules/anniversary.js', 'modules/doodle.js', 'modules/data-usage.js', 'modules/profile.js',
   'modules/app/01-core.js', 'modules/app/02-views.js', 'modules/app/02b-contact-guide.js', 'modules/app/03-cards.js',
   'modules/app/04-reply.js', 'modules/app/05-calendar.js', 'modules/app/06-inspiration.js', 'modules/app/07-meihua.js',
   'modules/app/08-tools.js', 'modules/app/09-moments.js', 'modules/app/10-answerbook.js', 'modules/app/11-events.js',
