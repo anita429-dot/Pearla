@@ -7,6 +7,8 @@
         ['tags', '標籤', '情緒、心意、交流意圖'],
         ['imem', '靈感提取-記憶字卡', ''],
         ['iext', '靈感提取-提取字卡', ''],
+        ['survey', '問卷', ''],
+        ['ask', '問問他', ''],
         ['qa', '問題、吐槽', ''],
         ['status', '聊天室顯示狀態', ''],
         ['daily', '每日留言', ''],
@@ -15,7 +17,8 @@
         ['group', '群聊', ''],
         ['doodle', '塗鴉', ''],
         ['shop', '商城', ''],
-        ['gift', '禮物櫃', '']
+        ['gift', '禮物櫃', ''],
+        ['lp', '學習進度', '']
     ];
     const FREQ = ['未使用', '偶爾', '常用', '很常用'], RATE = ['困難', '有點難', '一般', '好上手', '簡單'];
     const LP = window.LP = { open: false, cid: '', rows: ROWS, rate: RATE, view: vLp, set: setRow, data: data };
@@ -36,8 +39,49 @@
             + '<div class="lp-pr"><span class="lp-pl">熟練度</span><div class="lp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + d.p + '"><i style="width:' + d.p + '%"></i></div><span class="lp-pct">' + d.p + '%</span></div>'
             + '<div class="lp-meta"><span>使用頻率　<b>' + (d.f < 0 ? '—' : FREQ[d.f]) + '</b></span><span>評價　<b>' + (d.r < 0 ? '—' : RATE[d.r]) + '</b></span></div></div>';
     }
+    /* ── 紀錄：每次學習進度更新完成，就存一份當時所有欄位的狀態（每位聯絡人各自一份） ── */
+    let lpTab = 'cur', lpEdit = false, lpSel = [], lpExp = [];
+    const fmtT = t => (typeof ltime === 'function') ? ltime(t) : new Date(t).toLocaleString();
+    function logAdd(cid, t) {
+        cid = cid || cidNow();
+        const rows = {};
+        ROWS.forEach(r => { const d = data(r[0], cid); rows[r[0]] = { on: d.on ? 1 : 0, p: d.p, f: d.f, r: d.r }; });
+        if (!Array.isArray(S.lplog))
+            S.lplog = [];
+        S.lplog.push({ id: uid(), cid, t: t || Date.now(), rows });
+        if (S.lplog.length > 500)
+            S.lplog = S.lplog.slice(-500);
+        try {
+            save();
+        }
+        catch (e) { }
+    }
+    LP.log = logAdd;
+    const logList = () => (Array.isArray(S.lplog) ? S.lplog : []).filter(x => x.cid === cidNow()).sort((a, b) => b.t - a.t);
+    function rowStatic(r, d) {
+        return '<div class="lp-item"><div class="lp-top"><span class="lp-name">' + esc(r[1]) + (r[2] ? '<small>（' + esc(r[2]) + '）</small>' : '') + '</span></div>'
+            + '<div class="lp-pr"><span class="lp-pl">熟練度</span><div class="lp-bar"><i style="width:' + d.p + '%"></i></div><span class="lp-pct">' + d.p + '%</span></div>'
+            + '<div class="lp-meta"><span>使用頻率　<b>' + (d.f < 0 ? '—' : FREQ[d.f]) + '</b></span><span>評價　<b>' + (d.r < 0 ? '—' : RATE[d.r]) + '</b></span></div></div>';
+    }
+    function logHtml() {
+        const l = logList(), ids = l.map(x => x.id), all = ids.length && ids.every(x => lpSel.includes(x));
+        const bar = lpEdit ? '<div class="selbar"><button class="btn selall" data-a="lp:sall" aria-label="全選"><span class="sq ' + (all ? 'on' : '') + '"></span>全選</button><button class="btn d" data-a="lp:del" style="border-style:solid">刪除所選（' + lpSel.length + '）</button></div>' : '';
+        if (!l.length)
+            return bar + '<div class="empty">還沒有學習進度紀錄。<br>每次學習進度更新完成後，會記錄在這裡。</div>';
+        return bar + l.map(x => {
+            const sel = lpSel.includes(x.id), open = !lpEdit && lpExp.includes(x.id);
+            const body = open ? '<div style="margin-top:10px">' + ROWS.filter(r => (x.rows[r[0]] || {}).on !== 0 && x.rows[r[0]]).map(r => { const o = x.rows[r[0]]; return rowStatic(r, { p: Math.max(0, Math.min(100, +o.p || 0)), f: Number.isInteger(o.f) ? o.f : -1, r: Number.isInteger(o.r) ? o.r : -1 }); }).join('') + '</div>' : '';
+            return '<div class="lt' + (lpEdit ? ' pick' + (sel ? ' sel' : '') : '') + '" data-a="' + (lpEdit ? 'lp:sel' : 'lp:xp') + '" data-i="' + x.id + '" style="padding:12px 14px;cursor:pointer">'
+                + (lpEdit ? '<span class="ck ' + (sel ? 'on' : '') + '"></span>' : '')
+                + '<div class="ltt" style="display:flex;justify-content:space-between;align-items:center"><span>' + esc(fmtT(x.t)) + '</span>' + (lpEdit ? '' : '<span style="color:var(--soft)">' + (open ? '︿' : '﹀') + '</span>') + '</div>' + body + '</div>';
+        }).join('');
+    }
     function vLp() {
-        return '<div class="ph2"><button class="ib" data-a="lp:back">‹</button><h1>學習進度</h1></div><p class="hint" style="margin:0 0 8px;text-align:center">' + esc((cur() && cur().name) || '') + ' 的學習進度</p>' + ROWS.map(row).join('') + '<button class="btn s lp-call" data-a="lp:call">喊他來</button>';
+        const head = '<div class="stickh"><div class="ph2"><button class="ib" data-a="lp:back">‹</button><h1>學習進度</h1>' + (lpTab === 'log' ? '<span class="grow"></span><button class="btn" data-a="lp:edit" style="width:auto;padding:6px 14px">' + (lpEdit ? '完成' : '編輯') + '</button>' : '') + '</div>'
+            + '<div class="stabs">' + [['cur', '當前'], ['log', '紀錄']].map(([k, n]) => '<button class="stab ' + (lpTab === k ? 'on' : '') + '" data-a="lp:tab" data-i="' + k + '">' + n + '</button>').join('') + '</div></div>';
+        if (lpTab === 'log')
+            return head + '<p class="hint" style="margin:0 0 8px;text-align:center">' + esc((cur() && cur().name) || '') + ' 的學習進度紀錄</p>' + logHtml();
+        return head + '<p class="hint" style="margin:0 0 8px;text-align:center">' + esc((cur() && cur().name) || '') + ' 的學習進度</p>' + ROWS.map(row).join('') + '<button class="btn s lp-call" data-a="lp:call">喊他來</button>';
     }
     /* 只處理「進入」與「返回」；欄列本身沒有任何點擊反應 */
     document.addEventListener('click', e => {
@@ -48,11 +92,58 @@
             LP.open = false;
             return;
         } // 切換底部分頁時離開
-        const A = t.closest('[data-a="lp"],[data-a="lp:back"],[data-a="lp:sw"],[data-a="lp:call"],[data-a="lp:callok"]');
+        const A = t.closest('[data-a="lp"],[data-a="lp:back"],[data-a="lp:sw"],[data-a="lp:call"],[data-a="lp:callok"],[data-a="lp:tab"],[data-a="lp:edit"],[data-a="lp:xp"],[data-a="lp:sel"],[data-a="lp:sall"],[data-a="lp:del"],[data-a="lp:delok"]');
         if (!A)
             return;
         e.stopPropagation();
         e.preventDefault();
+        {
+            const act = A.dataset.a, keepScroll = fn => { const v = document.querySelector('#v'), y = v ? v.scrollTop : 0; fn(); render(); const v2 = document.querySelector('#v'); if (v2)
+                v2.scrollTop = y; };
+            if (act === 'lp:tab') {
+                lpTab = A.dataset.i === 'log' ? 'log' : 'cur';
+                lpEdit = false;
+                lpSel = [];
+                render();
+                const v = document.querySelector('#v');
+                if (v)
+                    v.scrollTop = 0;
+                return;
+            }
+            if (act === 'lp:edit') {
+                keepScroll(() => { lpEdit = !lpEdit; lpSel = []; });
+                return;
+            }
+            if (act === 'lp:xp') {
+                keepScroll(() => { const i = A.dataset.i; lpExp = lpExp.includes(i) ? lpExp.filter(x => x !== i) : lpExp.concat(i); });
+                return;
+            }
+            if (act === 'lp:sel') {
+                keepScroll(() => { const i = A.dataset.i; lpSel = lpSel.includes(i) ? lpSel.filter(x => x !== i) : lpSel.concat(i); });
+                return;
+            }
+            if (act === 'lp:sall') {
+                keepScroll(() => { const ids = logList().map(x => x.id), all = ids.length && ids.every(x => lpSel.includes(x)); lpSel = all ? lpSel.filter(x => !ids.includes(x)) : [...new Set(lpSel.concat(ids))]; });
+                return;
+            }
+            if (act === 'lp:del') {
+                if (!lpSel.length) {
+                    toast('請先選擇紀錄');
+                    return;
+                }
+                sheet('是否確認刪除？', '<p class="hint" style="margin:0 0 4px">將刪除所選的 ' + lpSel.length + ' 筆學習進度紀錄。</p><button class="btn d" data-a="lp:delok">確認刪除</button><button class="btn" data-a="close">取消</button>', 1);
+                return;
+            }
+            if (act === 'lp:delok') {
+                S.lplog = (S.lplog || []).filter(x => !lpSel.includes(x.id));
+                lpSel = [];
+                lpEdit = false;
+                save();
+                closeSheet();
+                render();
+                return;
+            }
+        }
         if (A.dataset.a === 'lp:call') {
             const c = cur();
             sheet('喊他來', '<p class="hint" style="margin:0 0 10px;line-height:1.7">要把「' + esc(c ? c.name : '他') + '」叫來看看學習進度嗎？確認後，會依照學習進度設置的時間、機率，判定要不要變更學習進度狀態。</p><button class="btn s" data-a="lp:callok">確認</button><button class="btn" data-a="close">取消</button>', 1);
@@ -74,6 +165,11 @@
             return;
         }
         LP.open = A.dataset.a === 'lp';
+        if (LP.open) {
+            lpTab = 'cur';
+            lpEdit = false;
+            lpSel = [];
+        }
         render();
         const v = document.querySelector('#v');
         if (v)
@@ -215,6 +311,10 @@
             if (txt)
                 notice('已更改 ' + txt + '；學習進度更新完成', true, now);
             L.mid = '';
+            try {
+                LP.log(L.cid, now);
+            }
+            catch (e) { }
             save();
             if (typeof dailyTick === 'function')
                 setTimeout(dailyTick, 500);

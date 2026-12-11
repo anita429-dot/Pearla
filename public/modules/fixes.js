@@ -323,10 +323,11 @@
   function capture() {
     capAt = Date.now();
     var c = box(); if (!c || !c.children.length) { anc = null; return; }
-    var cr = c.getBoundingClientRect(), k = c.children, i, r, bot = c.scrollHeight - c.scrollTop - c.clientHeight < 6;
+    var cr = c.getBoundingClientRect(), k = c.children, i, r, bot = c.scrollHeight - c.scrollTop - c.clientHeight < 24;
     for (i = k.length - 1; i >= 0; i--) {
       r = k[i].getBoundingClientRect();
-      if (r.height > 0 && r.top < cr.bottom - 1) { anc = { el: k[i], id: k[i].id, off: cr.bottom - r.bottom, bot: bot }; return; }
+      /* 只挑有固定 id 的訊息當錨點：「正在輸入」「日期」這類元素沒有固定 id，聊天室一重畫（新訊息進來）就找不回來，收鍵盤就補不回位置 */
+      if (r.height > 0 && r.top < cr.bottom - 1 && k[i].id && k[i].id !== 'typing') { anc = { el: k[i], id: k[i].id, off: cr.bottom - r.bottom, bot: bot }; return; }
     }
     anc = null;
   }
