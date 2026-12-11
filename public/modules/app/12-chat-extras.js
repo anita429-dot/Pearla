@@ -250,8 +250,10 @@ function askSheet(keep) {
     const tabs = '<div class="chat-pop-cats">' + [['single', '單選題'], ['multi', '多選題'], ['text', '字卡回答'], ['card', '問題卡']].map(([k, n]) => '<button class="' + (qaTab === k ? 'on' : '') + '" data-a="qtab" data-i="' + k + '">' + n + '</button>').join('') + '</div>';
     const qin = TW('q', 2, '想問什麼？');
     let body = '', foot = '<div class="ask-foot"><button class="btn s" data-a="qsend">發送</button></div>';
-    if (qaTab === 'single' || qaTab === 'multi')
-        body = qin + TW('o', 7, '答案選項；一行一個選項') + NS(qaTab + '.time', '他回答的時間', '秒') + (qaTab === 'multi' ? '<div class="ask-set"><span style="display:flex;align-items:center;gap:8px"><button type="button" class="sw ' + (Q.multi.capOn ? 'on' : '') + '" data-a="qcap" aria-label="開關"></button>選擇答案數量最多為</span>' + (Q.multi.capOn ? '<span><input type="number" inputmode="numeric" data-qs="multi.max" value="' + Q.multi.max + '"> 個</span>' : '') + '</div><p class="hint" style="margin:0 0 4px">關閉後，有幾個答案選項最多就能選幾個。</p>' : '');
+    if (qaTab === 'single' || qaTab === 'multi') {
+        const tfOn = qaTab === 'single' && Q.single.tf;
+        body = qin + (qaTab === 'single' ? '<div class="ask-set"><span style="display:flex;align-items:center;gap:8px"><button type="button" class="sw ' + (tfOn ? 'on' : '') + '" data-a="qtf" aria-label="是非題"></button>是非題</span></div>' + (tfOn ? '<p class="hint" style="margin:0 0 6px">開啟後，答案選項固定為「是」「否」「不一定」，不用再輸入。</p>' : '') : '') + (tfOn ? '' : TW('o', 7, '答案選項；一行一個選項')) + NS(qaTab + '.time', '他回答的時間', '秒') + (qaTab === 'multi' ? '<div class="ask-set"><span style="display:flex;align-items:center;gap:8px"><button type="button" class="sw ' + (Q.multi.capOn ? 'on' : '') + '" data-a="qcap" aria-label="開關"></button>選擇答案數量最多為</span>' + (Q.multi.capOn ? '<span><input type="number" inputmode="numeric" data-qs="multi.max" value="' + Q.multi.max + '"> 個</span>' : '') + '</div><p class="hint" style="margin:0 0 4px">關閉後，有幾個答案選項最多就能選幾個。</p>' : '');
+    }
     else if (qaTab === 'text')
         body = qin + NS('text.tmin', '回答最短時間', '秒') + NS('text.tmax', '回答最長時間', '秒') + NS('text.cmin', '回答字卡數量最少', '條') + NS('text.cmax', '回答字卡數量最多', '條');
     else {

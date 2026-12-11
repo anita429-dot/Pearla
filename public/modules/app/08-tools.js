@@ -285,15 +285,30 @@ function perGroups() { const ds = Array.from(new Set(S.per.days)).sort(), g = []
 }
 else
     g.push({ s: k, e: k, n: 1 }); }); return g; }
-function perStat() { const g = perGroups(), d = []; for (let i = 1; i < g.length; i++) {
-    const x = pDiff(g[i].s, g[i - 1].s);
-    if (x >= 15 && x <= 60)
-        d.push(x);
-} const ls = g.map(x => x.n).filter(n => n <= 15); if (!d.length || !ls.length)
-    return {}; return { cyc: Math.round(d.reduce((a, b) => a + b, 0) / d.length), len: Math.round(ls.reduce((a, b) => a + b, 0) / ls.length) }; }
+function perStat() {
+    const g = perGroups(), d = [];
+    for (let i = 1; i < g.length; i++) {
+        const x = pDiff(g[i].s, g[i - 1].s);
+        if (x >= 15 && x <= 60)
+            d.push(x);
+    }
+    /* 經期天數：還在進行中的這一次不算（天數還沒走完） */
+    const t = pTodayK(), fin = g.filter((x, i) => !(i === g.length - 1 && (pDiff(t, x.e) <= 0 || (S.per.live && S.per.live.s === x.s))));
+    const ls = fin.map(x => x.n).filter(n => n <= 15);
+    if (!d.length || !ls.length)
+        return {};
+    /* 只看最近 6 次，才跟得上最近的變化 */
+    const rd = d.slice(-6), rl = ls.slice(-6), av = a => Math.round(a.reduce((x, y) => x + y, 0) / a.length);
+    return { cyc: av(rd), len: av(rl), n: rd.length };
+}
+/* 實際用來預測的週期與經期天數：自動計算開著而且紀錄夠（至少兩次經期）就用紀錄算的，否則用手動設定 */
+function perEff() {
+    const p = S.per, s = p.auto === 0 || p.auto === false ? {} : perStat();
+    return s.cyc ? { cyc: s.cyc, len: s.len, auto: true, n: s.n } : { cyc: Math.max(15, Math.min(60, +p.cycle || 28)), len: Math.max(1, Math.min(15, +p.len || 6)), auto: false };
+}
 function perCalc() {
     const p = S.per, g = perGroups(), map = {}, R = { fw: 1, ov: 2, pp: 3, p: 4 };
-    const cyc = Math.max(15, Math.min(60, +p.cycle || 28)), len = Math.max(1, Math.min(15, +p.len || 6));
+    const E = perEff(), cyc = E.cyc, len = E.len;
     const mark = (k, t) => { if (!map[k] || R[t] > R[map[k]])
         map[k] = t; };
     const fert = ov => { for (let j = -5; j <= 1; j++)
@@ -302,7 +317,8 @@ function perCalc() {
     g.forEach(x => fert(pAdd(x.s, -14)));
     const out = { g, map, cyc, len };
     if (g.length) {
-        const last = g[g.length - 1], ended = p.ended || {}, sh = (ended[last.s] && last.n < len) ? -(len - last.n) : 0;
+        /* 週期＝這次第一天到下次第一天（國際通用算法），下次經期 = 上次第一天 + 週期；不管經期提前結束或拖長，都不改變下次第一天，所以不再用「最後一天」去位移 */
+        const last = g[g.length - 1], sh = 0;
         if (p.live && p.live.s === last.s && !ended[last.s]) {
             for (let j = last.n; j < len; j++)
                 mark(pAdd(last.s, j), 'pp');
@@ -364,7 +380,7 @@ function perCalHtml() {
 }
 /* 經期自動延續：開始後每天自動算進經期，到設定天數那天打開程式會問「經期結束了嗎」 */
 let perAskSess = false, perDay = pTodayK(), perChanged = false;
-const pLen = () => Math.max(1, Math.min(15, +S.per.len || 6));
+const pLen = () => perEff().len;
 function perAuto() {
     const p = S.per, L = p.live;
     if (!L || !L.s)
@@ -427,10 +443,69 @@ function perAsk() {
     const n = pDiff(pTodayK(), S.per.live.s) + 1;
     sheet('經期結束了嗎？', '<p class="hint" style="margin:0 0 12px">今天是經期第 ' + n + ' 天，已經到了你設定的 ' + pLen() + ' 天。</p><button class="btn s" data-a="perq2">結束了</button><button class="btn" data-a="perq1">還沒</button><button class="btn" data-a="perq0">晚點再問</button>', 1);
 }
+/* ── 預測經期到了：問「經期來了嗎」 ──
+   預測日（含）之後、還沒有開始記錄經期，就跳出通知窗：「是的」→ 當天開始記錄經期；「延遲」→ 同一天晚上（18 點後）再開程式會再問，之後每天上午、晚上各問一次，直到按「是的」。
+   超過三天沒開程式，下次打開時就依預測日當作經期已經開始。 */
+const perSlot = () => pTodayK() + (new Date().getHours() < 18 ? 'a' : 'p');
+function perPending() {
+    const p = S.per;
+    if (!p.days.length || p.live)
+        return null;
+    const g = perGroups(), t = pTodayK(), last = g[g.length - 1];
+    if (!last || (pDiff(t, last.s) >= 0 && pDiff(t, last.e) <= 0))
+        return null;
+    const c = perCalc();
+    return c.next && pDiff(t, c.next) >= 0 ? c.next : null;
+}
+function perStartAt(k) {
+    const p = S.per;
+    if (!p.days.includes(k))
+        p.days.push(k);
+    p.ended = p.ended || {};
+    delete p.ended[k];
+    p.pq = null;
+    p.live = { s: k, ext: 0, hold: '' };
+    perAuto();
+    save();
+}
+function perDue() {
+    const p = S.per, t = pTodayK(), prev = p.lastOpen, nx = perPending();
+    if (p.lastOpen !== t) {
+        p.lastOpen = t;
+        save();
+    }
+    if (!nx) {
+        if (p.pq)
+            p.pq = null;
+        return null;
+    }
+    if (prev && pDiff(t, prev) > 3) {
+        perStartAt(nx);
+        perChanged = true;
+        toast('超過三天沒開程式，已依預測把經期記錄從 ' + pFmt(nx) + ' 開始', 3500);
+        return null;
+    }
+    if (!p.pq || p.pq.n !== nx)
+        p.pq = { n: nx, slot: '' };
+    const slot = perSlot();
+    if (p.pq.slot === slot)
+        return null;
+    return nx;
+}
+function perDueAsk(nx) {
+    const sh = $('#sh');
+    if (sh && sh.classList.contains('show'))
+        return;
+    S.per.pq.slot = perSlot();
+    save();
+    const late = pDiff(pTodayK(), nx);
+    sheet('經期來了嗎？', '<p class="hint" style="margin:0 0 12px">依預測，經期大約從 ' + pFmt(nx) + ' 開始' + (late > 0 ? '，已經過了 ' + late + ' 天' : '，就是今天') + '。經期來了嗎？</p><button class="btn s" data-a="perdue1">是的</button><button class="btn" data-a="perdue0">延遲</button>', 1);
+}
 function perCheck() { try {
     if (!S || !S.per)
         return;
     perChanged = false;
+    const ask = perDue();
     const need = perAuto();
     if (perChanged) {
         if (perOpen)
@@ -443,6 +518,8 @@ function perCheck() { try {
     }
     if (need)
         perAsk();
+    else if (ask)
+        perDueAsk(ask);
 }
 catch (e) { } }
 function perBoot() { const sp = document.getElementById('splash'); if (sp && getComputedStyle(sp).display !== 'none') {
@@ -453,9 +530,15 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
     perAskSess = false;
 else
     setTimeout(perCheck, 400); });
-setInterval(() => { const k = pTodayK(); if (k !== perDay) {
+let perSlotK = perSlot();
+setInterval(() => { const k = pTodayK(), sl = perSlot(); if (k !== perDay) {
     perDay = k;
     perAskSess = false;
+    perSlotK = sl;
+    perCheck();
+}
+else if (sl !== perSlotK) {
+    perSlotK = sl;
     perCheck();
 } }, 30000);
 function perRecHtml() {
@@ -469,10 +552,13 @@ function perRecHtml() {
     }).join('');
 }
 function perAvgHtml() {
-    const s = perStat();
+    const E = perEff(), s = perStat(), au = S.per.auto !== 0 && S.per.auto !== false;
+    const sm = 'color:var(--soft);font-size:calc(12px*var(--fz,1))';
+    if (au)
+        return '<div class="sr" style="align-items:center"><span style="' + sm + '">' + (E.auto ? '目前依最近 ' + (E.n + 1) + ' 次經期紀錄計算：週期 ' + E.cyc + ' 天、經期 ' + E.len + ' 天' : '紀錄還不夠（至少要記兩次經期的第一天），先用下面手動設定的數字') + '</span></div>';
     if (!s.cyc || (s.cyc === S.per.cycle && s.len === S.per.len))
         return '';
-    return '<div class="sr" style="align-items:center"><span style="color:var(--soft);font-size:calc(12px*var(--fz,1))">依紀錄：平均週期 ' + s.cyc + ' 天、經期 ' + s.len + ' 天</span><button class="btn" data-a="perapply" style="margin:0;padding:5px 10px;font-size:calc(12px*var(--fz,1))">套用</button></div>';
+    return '<div class="sr" style="align-items:center"><span style="' + sm + '">依紀錄：平均週期 ' + s.cyc + ' 天、經期 ' + s.len + ' 天</span><button class="btn" data-a="perapply" style="margin:0;padding:5px 10px;font-size:calc(12px*var(--fz,1))">套用</button></div>';
 }
 function perPaint() { const a = $('#perSum'), b = $('#perCal'), c = $('#perAvg'), d = $('#perRec'); if (a)
     a.innerHTML = perSumHtml(); if (b)
@@ -485,10 +571,10 @@ function vPer() {
     return '<div class="ph2"><button class="ib" data-a="perback">‹</button><h1>經期</h1></div>'
         + '<div class="card" id="perSum">' + perSumHtml() + '</div>'
         + '<div class="card" id="perCal" style="margin-top:12px">' + perCalHtml() + '</div>'
-        + '<div class="card set" style="margin-top:12px"><h3>經期設置</h3>' + NI('cycle', '幾天來一次經期（週期）', '天', 15, 60) + NI('len', '經期持續天數（預測用）', '天', 1, 15) + '<div id="perAvg" style="margin-top:8px">' + perAvgHtml() + '</div>'
+        + '<div class="card set" style="margin-top:12px"><h3>經期設置</h3><div class="sr" style="align-items:center"><span>依紀錄自動計算</span><button type="button" class="sw' + (p.auto === 0 || p.auto === false ? '' : ' on') + '" data-a="perauto" aria-label="依紀錄自動計算"></button></div>' + NI('cycle', '週期（第一天到下次第一天）', '天', 15, 60) + NI('len', '經期持續天數（預測用）', '天', 1, 15) + '<div id="perAvg" style="margin-top:8px">' + perAvgHtml() + '</div>'
         + '<div class="sr" style="align-items:center;margin-top:12px"><span style="color:var(--soft);font-size:calc(12px*var(--fz,1))">排卵日以「下次經期前 14 天」推算，易孕期為排卵日前 5 天到後 1 天。</span></div>'
         + '<button class="btn" data-a="perclear" style="width:100%;margin:12px 0 0">清除所有經期紀錄</button></div>'
-        + '<p class="hint">預測只依你填的週期推算，每個人的週期會有變動，僅供參考，不能當作避孕或醫療依據。</p>'
+        + '<p class="hint">自動計算開著時，預測會依最近 6 次經期的第一天推算平均週期；紀錄不夠時才用你填的週期。每個人的週期會有變動，僅供參考，不能當作避孕或醫療依據。</p>'
         + '<div class="card set" id="perRec" style="margin-top:12px">' + perRecHtml() + '</div>';
 }
 document.addEventListener('input', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.per || !S || !S.per)

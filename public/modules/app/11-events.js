@@ -1632,7 +1632,7 @@ document.addEventListener('click', e => {
                 qaSend({ t: 'text', q, o: [], time: lo + rnd() * (hi - lo) });
             }
             else {
-                const o = optsOf(qd.o);
+                const o = (qaTab === 'single' && S.qa.single.tf) ? ['是', '否', '不一定'] : optsOf(qd.o);
                 if (!o.length) {
                     toast('請輸入答案選項');
                     break;
@@ -1641,6 +1641,11 @@ document.addEventListener('click', e => {
             }
             break;
         }
+        case 'qtf':
+            S.qa.single.tf = S.qa.single.tf ? 0 : 1;
+            save();
+            askSheet(1);
+            break;
         case 'qcap':
             S.qa.multi.capOn = !S.qa.multi.capOn;
             save();
@@ -2678,6 +2683,23 @@ document.addEventListener('click', e => {
                 toast('目前沒有進行中的經期');
             break;
         }
+        case 'perdue0':
+            closeSheet();
+            toast('晚上或明天打開程式時會再問一次', 2000);
+            break;
+        case 'perdue1': {
+            perStartAt(pTodayK());
+            closeSheet();
+            perPaint();
+            const v = $('#v');
+            if (tab === 'home' && !perOpen) {
+                const y = v.scrollTop;
+                render();
+                v.scrollTop = y;
+            }
+            toast('已從今天開始記錄經期');
+            break;
+        }
         case 'perq0':
             closeSheet();
             break;
@@ -2726,6 +2748,14 @@ document.addEventListener('click', e => {
             closeSheet();
             perPaint();
             toast('已刪除紀錄');
+            break;
+        }
+        case 'perauto': {
+            S.per.auto = (S.per.auto === 0 || S.per.auto === false) ? 1 : 0;
+            save();
+            const v = $('#v'), y = v.scrollTop;
+            render();
+            v.scrollTop = y;
             break;
         }
         case 'perapply': {

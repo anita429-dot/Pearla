@@ -592,8 +592,10 @@ function mcmTick() {
                         break;
                 }
                 else if (j.ph === 's') {
+                    let lastAt = 0;
                     while (j.q.length && j.q[0].at <= now) {
                         const o = j.q.shift();
+                        lastAt = o.at;
                         MCM_VT = o.at;
                         try {
                             mcmSend(j, o, post);
@@ -604,6 +606,61 @@ function mcmTick() {
                     }
                     if (j.q.length)
                         j.due = j.q[0].at;
+                    else if (j.k === 'p' && lastAt && post.wall) {
+                        /* 主動留言全部送完：3 秒後才判定要不要貼貼紙 */
+                        j.ph = 'sj';
+                        j.due = lastAt + 3000;
+                    }
+                    else
+                        break;
+                }
+                /* ── 留言後貼貼紙：判定 →(0.5s)→ 選擇時間 →(選擇時間+0.5s)→ 張數 →(0.5s)→ 選貼紙 →(0.5s)→ 選位置 →(0.5s)→ 下一張 ── */
+                else if (j.ph === 'sj') {
+                    if (post.wall && stkPool(j.cid).length && momHit(s.cmSkP)) {
+                        j.ph = 'sT';
+                        j.due += STEP;
+                    }
+                    else
+                        break;
+                }
+                else if (j.ph === 'sT') {
+                    j.ph = 'sN';
+                    j.due += inspRand(s.cmSkMin, s.cmSkMax) + STEP;
+                }
+                else if (j.ph === 'sN') {
+                    const k = stkPool(j.cid).length ? momRange(s.cmSkNmin, s.cmSkNmax) : 0;
+                    if (!k)
+                        break;
+                    j.sk = k;
+                    j.ph = 'sK';
+                    j.due += STEP;
+                }
+                else if (j.ph === 'sK') {
+                    const sp = stkPool(j.cid);
+                    if (!sp.length)
+                        break;
+                    j.cur = mItem(pk(sp));
+                    j.ph = 'sP';
+                    j.due += STEP;
+                }
+                else if (j.ph === 'sP') {
+                    if (!post.wall || !j.cur)
+                        break;
+                    post.wall.st = post.wall.st || [];
+                    {
+                        const t0 = { id: uid(), img: j.cur.img, x: j.cur.x, px: momPos(), py: momPos(), by: j.cid, t: j.due };
+                        post.wall.st.push(t0);
+                        stkShrink(t0);
+                        try {
+                            save();
+                        }
+                        catch (e) { }
+                    }
+                    j.cur = null;
+                    if (--j.sk > 0) {
+                        j.ph = 'sK';
+                        j.due += STEP;
+                    }
                     else
                         break;
                 }
