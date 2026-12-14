@@ -131,30 +131,100 @@ const dbObj = v => { if (typeof v !== 'string')
 catch (e) {
     return null;
 } };
-const load = () => new Promise(r => { loadFail = false; if (!db) {
-    loadFail = true;
+/* ── 圖片、語音分開存 ──
+   資料庫的 's'／'bak' 只放文字，圖片與語音（data: 開頭的長字串）換成代號，本體存在 'img:代號'，每個只寫一次。
+   記憶體裡的 S、手動備份檔的格式都和以前一樣（完整內容）。 */
+const IMG_REF = '@@pimg:', IMG_MIN = 2000;
+const imgIds = new Map(); /* 內容 → 代號 */
+let imgMissing = 0;
+function pack(o) {
+    const used = new Map(); /* 代號 → 內容 */
+    const json = JSON.stringify(o, (k, v) => {
+        if (typeof v !== 'string' || v.length <= IMG_MIN || !v.startsWith('data:'))
+            return v;
+        let id = imgIds.get(v);
+        if (!id) {
+            id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+            imgIds.set(v, id);
+        }
+        used.set(id, v);
+        return IMG_REF + id;
+    });
+    imgIds.forEach((id, v) => { if (!used.has(id))
+        imgIds.delete(v); });
+    return { json, used };
+}
+function unpack(raw, byId) {
+    if (typeof raw !== 'string' || raw.indexOf(IMG_REF) < 0)
+        return dbObj(raw);
+    try {
+        return JSON.parse(raw, (k, v) => {
+            if (typeof v !== 'string' || !v.startsWith(IMG_REF))
+                return v;
+            const id = v.slice(IMG_REF.length), d = byId.get(id);
+            if (d === undefined) {
+                imgMissing++;
+                return v;
+            }
+            imgIds.set(d, id);
+            return d;
+        });
+    }
+    catch (e) {
+        return null;
+    }
+}
+const imgRange = () => IDBKeyRange.bound('img:', 'img:\uffff');
+/* 同一個交易裡讀出主資料和所有圖片，再組回完整資料 */
+const readState = (key, fail) => new Promise(r => { if (!db) {
+    fail();
     return r(null);
 } try {
-    const tx = db.transaction('kv'), st = tx.objectStore('kv'), q = st.get('s'), g = st.get('rev');
-    g.onsuccess = () => { myRev = +g.result || 0; };
-    q.onsuccess = () => r(dbObj(q.result));
-    q.onerror = () => { loadFail = true; r(null); };
-    tx.onerror = () => { loadFail = true; r(null); };
-    tx.onabort = () => { loadFail = true; r(null); };
+    const tx = db.transaction('kv'), st = tx.objectStore('kv'), q = st.get(key), g = st.get('rev'), ks = st.getAllKeys(imgRange()), vs = st.getAll(imgRange());
+    let done = false;
+    const bad = () => { if (done)
+        return; done = true; fail(); r(null); };
+    tx.oncomplete = () => { if (done)
+        return; done = true; try {
+        if (key === 's')
+            myRev = +g.result || 0;
+        imgMissing = 0;
+        const byId = new Map();
+        ks.result.forEach((k, i) => byId.set(k.slice(4), vs.result[i]));
+        r(unpack(q.result, byId));
+    }
+    catch (e) {
+        fail();
+        r(null);
+    } };
+    tx.onerror = bad;
+    tx.onabort = bad;
 }
 catch (e) {
-    loadFail = true;
+    fail();
     r(null);
 } });
-const loadBak = () => new Promise(r => { if (!db)
-    return r(null); try {
-    const q = db.transaction('kv').objectStore('kv').get('bak');
-    q.onsuccess = () => r(dbObj(q.result));
-    q.onerror = () => r(null);
+const load = () => { loadFail = false; return readState('s', () => { loadFail = true; }); };
+const loadBak = () => readState('bak', () => { });
+/* 清掉目前資料和自動備份都沒用到的圖片（開啟後做一次） */
+function imgClean() { if (!db || noSave)
+    return; try {
+    const tx = db.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), a = st.get('s'), b = st.get('bak'), ks = st.getAllKeys(imgRange());
+    ks.onsuccess = () => {
+        const main = a.result, bak = b.result;
+        /* 主資料不是文字（舊格式或讀不到）就什麼都不刪 */
+        if (typeof main !== 'string')
+            return;
+        const live = new Set();
+        [main, bak].forEach(t => { if (typeof t !== 'string')
+            return; const re = /@@pimg:([a-z0-9]+)/g; let m; while ((m = re.exec(t)))
+            live.add('img:' + m[1]); });
+        ks.result.forEach(k => { if (!live.has(k))
+            st.delete(k); });
+    };
 }
-catch (e) {
-    r(null);
-} });
+catch (e) { } }
+setTimeout(imgClean, 15000);
 /* 儲存：成功與否都會確認。背景中的視窗若發現別的視窗已存了較新的資料，不會覆蓋，改為重新讀取；儲存失敗會提醒 */
 let saveRetry = 0;
 const isQuotaErr = e => !!e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014 || /quota|space|full/i.test(String(e.message || '')));
@@ -235,8 +305,8 @@ function saveNow() {
     try {
         if (!db || !S || noSave)
             return;
-        const snap = JSON.stringify(S), nw = wt(S), tx = db.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), g = st.get('rev');
-        let conflict = false, blocked = false;
+        const { json: snap, used } = pack(S), nw = wt(S), tx = db.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), g = st.get('rev'), allKeys = st.getAllKeys();
+        let conflict = false, blocked = false, bakPending = false;
         const put = (old, hasOld) => {
             const ow = hasOld ? wt(dbObj(old)) : 0;
             /* 保護：資料庫裡有內容、這次要存的卻是空的（且不是使用者主動重置／還原）→ 不覆蓋，並把舊資料留成備份 */
@@ -249,14 +319,23 @@ function saveNow() {
             /* 滾動備份：資料庫裡有內容時，每 5 分鐘把「存檔前的版本」留一份到 bak */
             if (ow > 0 && Date.now() - lastBak > 300000) {
                 st.put(old, 'bak');
-                lastBak = Date.now();
+                bakPending = true;
             }
+            const have = new Set(allKeys.result);
+            /* 第一次改成分開存之前，把舊版的完整資料另外留一份（只留一次） */
+            if (ow > 0 && used.size && !have.has('presplit') && !(typeof old === 'string' && old.indexOf(IMG_REF) >= 0))
+                st.put(old, 'presplit');
+            /* 重設全部資料時，這份舊資料也一起清掉 */
+            if (wipeOk && nw === 0)
+                st.delete('presplit');
+            used.forEach((d, id) => { if (!have.has('img:' + id))
+                st.put(d, 'img:' + id); });
             const nr = Math.max(Date.now(), (+g.result || 0) + 1, myRev + 1);
             st.put(snap, 's');
             st.put(nr, 'rev');
             myRev = nr;
         };
-        g.onsuccess = () => {
+        allKeys.onsuccess = () => {
             const r = +g.result || 0;
             if (r > myRev && document.hidden) {
                 conflict = true;
@@ -270,7 +349,8 @@ function saveNow() {
             else
                 put(null, false);
         };
-        tx.oncomplete = () => { dbWarm = true; };
+        tx.oncomplete = () => { dbWarm = true; if (bakPending)
+            lastBak = Date.now(); };
         tx.onabort = () => { if (blocked) {
             noSave = true;
             try {
