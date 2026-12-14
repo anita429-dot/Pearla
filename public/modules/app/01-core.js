@@ -574,7 +574,7 @@ function impText(t) {
         toast('已還原備份');
     }
     catch (x) {
-        toast('備份內容無法讀取：' + String(x && x.message || x).slice(0, 40));
+        toast('備份內容無法讀取：' + String(x && x.message || x).slice(0, 200), 10000);
     }
 }
 function rd(f, max, cb, fmt) { const r = new FileReader(); r.onload = () => { if (!max)

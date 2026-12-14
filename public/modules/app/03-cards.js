@@ -488,7 +488,14 @@ function render() {
         app.style.backgroundSize = 'cover';
         app.style.backgroundPosition = 'center';
     }
-    v.innerHTML = ({ home: vHome, contacts: vContacts, chat: vChat, cards: vCards, set: vSet })[tab]();
+    try {
+        v.innerHTML = ({ home: vHome, contacts: vContacts, chat: vChat, cards: vCards, set: vSet })[tab]();
+    }
+    catch (err) {
+        /* 畫面畫不出來時，把原因直接顯示出來（不要停在上一頁或一片空白） */
+        v.innerHTML = '<div class="card" style="user-select:text;-webkit-user-select:text"><b>這個頁面載入失敗</b><p class="hint">資料沒有被刪除。請把這整段截圖回報。</p><pre style="white-space:pre-wrap;word-break:break-all;font-size:11px">' + esc(tab + '\n' + (err && err.name) + ': ' + (err && err.message) + '\n' + String((err && err.stack) || '').slice(0, 900)) + '</pre></div>';
+        setTimeout(() => { throw err; }, 0); /* 讓「問題診斷」也記得到 */
+    }
     const lb = $('#lockBtn');
     if (lb) {
         lb.classList.toggle('show', tab === 'set' && sTab === 0 && !!sPage);

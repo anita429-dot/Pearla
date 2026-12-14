@@ -900,7 +900,7 @@ document.addEventListener('click', e => {
             break;
         }
         case 'fimp':
-            pick(f => { const r = new FileReader(); r.onload = () => impText(r.result); r.readAsText(f); }, '.json,.txt,application/json,text/plain');
+            pick(f => { const r = new FileReader(); r.onload = () => impText(r.result); r.onerror = () => toast('手機讀不到這個檔案（' + ((r.error && r.error.name) || '未知原因') + '，' + Math.round(f.size / 1048576) + 'MB）', 10000); r.readAsText(f); }, '.json,.txt,application/json,text/plain');
             break;
         case 'sndtest':
             playSnd(S.set[i]);

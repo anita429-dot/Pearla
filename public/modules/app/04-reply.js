@@ -123,6 +123,13 @@ function mig(o) {
     o.insp = o.insp || {};
     ['mem', 'ext', 'ev'].forEach(k => { o.insp[k] = Array.isArray(o.insp[k]) ? o.insp[k] : []; });
     o.un = o.un || {};
+    /* 清掉清單裡的空白項目（null），否則主頁計算紅點時會出錯 */
+    const okItem = x => x && typeof x === 'object';
+    o.groups = o.groups.filter(okItem);
+    if (o.letters != null)
+        o.letters = Array.isArray(o.letters) ? o.letters.filter(okItem) : [];
+    o.moments.forEach(p => { if (Array.isArray(p.cmts))
+        p.cmts = p.cmts.filter(okItem); });
     o.statusClock = o.statusClock || {};
     o.dailies = o.dailies || {};
     o.dlog = o.dlog || {};
