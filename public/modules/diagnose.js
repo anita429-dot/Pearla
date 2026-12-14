@@ -269,10 +269,10 @@
         /* 資料大小與可序列化 */
         if (s) {
             let json = null, tStr = 0;
-            try { const ts = performance.now(); json = JSON.stringify(s); tStr = Math.round(performance.now() - ts); } catch (e) { add('bad', '資料可否存檔', '資料無法轉成存檔格式：' + String((e && e.message) || e).split('\n')[0].slice(0, 120), '通常是出現了循環參照。每次存檔都會失敗，請立刻用「備份與還原」留存可複製的部分並回報。'); }
+            try { const ts = performance.now(); json = typeof pack === 'function' ? pack(s).json : JSON.stringify(s); tStr = Math.round(performance.now() - ts); } catch (e) { add('bad', '資料可否存檔', '資料無法轉成存檔格式：' + String((e && e.message) || e).split('\n')[0].slice(0, 120), '通常是出現了循環參照。每次存檔都會失敗，請立刻用「備份與還原」留存可複製的部分並回報。'); }
             if (json != null) {
                 const mb = json.length / 1048576;
-                const top = topSizes(s).map(x => x[0] + ' ' + fmtB(x[1])).join('、');
+                const top = topSizes(JSON.parse(json)).map(x => x[0] + ' ' + fmtB(x[1])).join('、');
                 if (mb >= TH.dataBad) add('bad', '資料大小', fmtB(json.length) + '；最大的欄位：' + top, '非常大，每次存檔都要把整份資料轉成文字，手機會明顯卡頓甚至存檔失敗。請清理圖片或舊資料。');
                 else if (mb >= TH.dataWarn) add('warn', '資料大小', fmtB(json.length) + '；最大的欄位：' + top, '偏大。每次存檔都要把整份資料轉成文字，建議清理不需要的圖片。');
                 else add('ok', '資料大小', fmtB(json.length) + '；最大的欄位：' + top);
@@ -287,8 +287,8 @@
             else add('ok', '循環參照', '沒有');
             if (w.bad.length) add('bad', '異常數值', '發現 NaN／Infinity／undefined：' + w.bad.slice(0, 6).join('、') + (w.bad.length > 6 ? ' 等' : ''), '存檔時這些值會變成 null 或消失，可能讓對應功能出錯。請回報這些欄位名稱。');
             else add('ok', '異常數值', '沒有 NaN／Infinity／undefined');
-            if (w.imgs > 60 || w.imgBytes > 8 * 1048576) add('warn', '內嵌圖片', w.imgs + ' 張，約 ' + fmtB(w.imgBytes), '圖片都存在資料裡，太多會拖慢每次存檔。可以刪掉不需要的字卡圖片或貼圖。');
-            else add('info', '內嵌圖片', w.imgs + ' 張，約 ' + fmtB(w.imgBytes));
+            add('info', '內嵌圖片與語音', w.imgs + ' 個，約 ' + fmtB(w.imgBytes) + '（分開存放，存檔時不必重新處理）');
+            if (typeof imgMissing !== 'undefined' && imgMissing > 0) add('bad', '遺失的圖片', imgMissing + ' 個圖片或語音讀不到', '請回報；若有手動備份檔，可以用它還原。');
             if (w.capped) add('info', '走訪範圍', '資料過大，只檢查了前面的部分');
         } else add('bad', '資料狀態', '程式還沒載入資料（S 不存在）', '請完全關閉 App 重開。');
         /* Cache Storage 與 Service Worker */

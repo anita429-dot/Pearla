@@ -135,6 +135,10 @@
             return;
         var full = Math.max(0, innerHeight - vv.height), kb = Math.max(0, full - vv.offsetTop);
         var open = full > 100 && (vv.scale || 1) < 1.05;
+        /* 鍵盤從開變成關（Android 按返回鍵收鍵盤時輸入框不會失焦）：解除聊天室輸入狀態 */
+        if (kbVars.was && !open)
+            chatFocus = false;
+        kbVars.was = open;
         var ae = document.activeElement, inF = !!(ae && ae.closest && (ae.closest('#f') || (ae.closest('#v') && isField(ae)))), kc = inF && (open || chatFocus);
         if (kc && !open) {
             root.style.setProperty('--vvt', Math.max(0, vv.offsetTop || 0) + 'px');
@@ -314,68 +318,39 @@
     catch (e) { }
 })();
 
-/* ── 聊天室：輸入框上方是哪一條訊息，點輸入框（鍵盤升起）或收起鍵盤時，都停在同一條訊息的位置 ──
-   原理：隨時記住「貼著輸入框上緣的那條訊息」和它離上緣的距離；版面一變（鍵盤、導覽列收放），
-   就在動畫期間每一幀把捲動位置補回去，讓那條訊息維持在輸入框上方原本的位置。 */
+/* ── 聊天室：點輸入框（鍵盤升起）或收起鍵盤時，聊天記錄停在原本的位置 ──
+   只記一個數字 gap＝「目前畫面下緣，距離聊天記錄最底部多遠」。
+   聊天區高度一變（鍵盤、導覽列、輸入框長高），就照 gap 放回去。
+   重點：高度改變所造成的捲動（瀏覽器自己夾住位置）一律不記，所以不會把跑掉的位置當成原位。 */
 (function () {
-  var anc = null, until = 0, looping = false, capAt = 0;
-  function box() { return document.getElementById('cl'); }
-  function capture() {
-    capAt = Date.now();
-    var c = box(); if (!c || !c.children.length) { anc = null; return; }
-    var cr = c.getBoundingClientRect(), k = c.children, i, r, bot = c.scrollHeight - c.scrollTop - c.clientHeight < 24;
-    for (i = k.length - 1; i >= 0; i--) {
-      r = k[i].getBoundingClientRect();
-      /* 只挑有固定 id 的訊息當錨點：「正在輸入」「日期」這類元素沒有固定 id，聊天室一重畫（新訊息進來）就找不回來，收鍵盤就補不回位置 */
-      if (r.height > 0 && r.top < cr.bottom - 1 && k[i].id && k[i].id !== 'typing') { anc = { el: k[i], id: k[i].id, off: cr.bottom - r.bottom, bot: bot }; return; }
-    }
-    anc = null;
+  if (!window.ResizeObserver) return;
+  var el = null, gap = 0, h = 0, ro = null, mo = null;
+  function measure() {
+    /* 高度剛變、還沒放回去之前，不更新 gap */
+    if (!el || !el.clientHeight || el.clientHeight !== h) return;
+    gap = Math.max(0, el.scrollHeight - el.scrollTop - el.clientHeight);
   }
   function restore() {
-    var c = box(); if (!c || !anc) return;
-    /* 原本就停在最底：新訊息進來時照樣貼底，不要釘在舊訊息上 */
-    if (anc.bot) { var gap = c.scrollHeight - c.scrollTop - c.clientHeight; if (gap > 0.5) c.scrollTop += gap; return; }
-    if (!anc.el.isConnected || !c.contains(anc.el)) {
-      /* 畫面被重畫過：用 id 找回同一條訊息 */
-      var again = anc.id ? document.getElementById(anc.id) : null;
-      if (!again || !c.contains(again)) return;
-      anc.el = again;
-    }
-    var cr = c.getBoundingClientRect(), r = anc.el.getBoundingClientRect(), d = r.bottom - (cr.bottom - anc.off);
-    if (Math.abs(d) > 0.5) c.scrollTop += d;
+    if (!el || !el.clientHeight || el.clientHeight === h) return;
+    h = el.clientHeight;
+    el.scrollTop = el.scrollHeight - h - gap;
   }
-  function loop() {
-    restore();
-    if (Date.now() < until) requestAnimationFrame(loop);
-    else { looping = false; capture(); }
+  function attach() {
+    var c = document.getElementById('cl');
+    if (c === el) return;
+    if (ro) { ro.disconnect(); mo.disconnect(); }
+    el = c;
+    if (!el) return;
+    h = el.clientHeight;
+    measure();
+    ro = new ResizeObserver(restore);
+    ro.observe(el);
+    mo = new MutationObserver(measure);
+    mo.observe(el, { childList: true, subtree: true });
   }
-  function run(ms) {
-    if (!box()) return;
-    if (!looping) { /* 剛在「點下輸入框」那一刻記過位置就沿用：focus 時導覽列已經收掉、版面已變，這時再記會記到偏掉的位置 */ if (Date.now() >= until && Date.now() - capAt > 700) capture(); looping = true; until = Date.now() + ms; requestAnimationFrame(loop); }
-    else until = Math.max(until, Date.now() + ms);
-  }
-  document.addEventListener('scroll', function (e) {
-    if (e.target && e.target.id === 'cl' && !looping) capture();
-  }, true);
-  /* 手指碰訊息列：馬上停止補償，不跟使用者搶捲動 */
-  document.addEventListener('touchstart', function (e) {
-    if (e.target.closest && e.target.closest('#cl')) { until = 0; }
-  }, { capture: true, passive: true });
-  /* 碰輸入框那一刻（鍵盤還沒出來）先記下位置 */
-  ['pointerdown', 'touchstart', 'mousedown'].forEach(function (t) {
-    document.addEventListener(t, function (e) {
-      if (e.target.closest && e.target.closest('#f') && !looping) { capture(); }
-    }, { capture: true, passive: true });
-  });
-  document.addEventListener('focusin', function (e) { if (e.target.closest && e.target.closest('#f')) run(1100); });
-  document.addEventListener('focusout', function (e) { if (e.target.closest && e.target.closest('#f')) { if (!looping) capture(); run(1100); } });
-  if (window.visualViewport) {
-    visualViewport.addEventListener('resize', function () { if (box()) run(700); });
-  }
-  new MutationObserver(function () { if (box()) run(700); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-  window.addEventListener('resize', function () { if (box()) run(700); });
-  /* 平常也定期更新，確保記的是最新位置 */
-  setInterval(function () { if (!looping && box()) capture(); }, 1500);
+  document.addEventListener('scroll', function (e) { if (e.target === el) measure(); }, true);
+  new MutationObserver(attach).observe(document.documentElement, { childList: true, subtree: true });
+  attach();
 })();
 
 /* ── iOS 防自動放大（保險）：只要有欄位取得焦點，就暫時鎖住縮放比例；離開欄位後恢復，仍可雙指縮放。
