@@ -440,11 +440,13 @@
         const msgs = isObj(R.msgs) ? R.msgs : {};
         let total = 0, orphanKeys = 0, orphanMsgs = 0, badM = 0, dupM = 0, future = 0, nonArr = 0, maxT = 0;
         const now = Date.now();
+        /* 群聊的訊息也放在 msgs；空的紀錄不算問題 */
+        const owners = new Set(ids.concat((Array.isArray(R.groups) ? R.groups : []).map(g => g && g.id)));
         for (const cid in msgs) {
             const a = msgs[cid];
             if (!Array.isArray(a)) { nonArr++; continue; }
             total += a.length;
-            if (!idSet.has(cid)) { orphanKeys++; orphanMsgs += a.length; }
+            if (!owners.has(cid) && a.length) { orphanKeys++; orphanMsgs += a.length; }
             const seen = new Set();
             for (let i = 0; i < a.length; i++) {
                 const m = a[i];
@@ -460,7 +462,7 @@
         else add('ok', '訊息內容', '每則訊息的編號、時間、發送者都正常');
         if (dupM) add('warn', '訊息編號', dupM + ' 則編號重複', '可能造成引用、刪除時操作到別則訊息。');
         else add('ok', '訊息編號', '沒有重複');
-        if (orphanKeys) add('warn', '孤立的聊天紀錄', orphanKeys + ' 個已不存在的聯絡人還留著 ' + orphanMsgs + ' 則訊息', '不影響使用，只是佔空間。');
+        if (orphanKeys) add('warn', '孤立的聊天紀錄', orphanKeys + ' 個已不存在的聯絡人或群聊還留著 ' + orphanMsgs + ' 則訊息', '不影響使用，只是佔空間。');
         else add('ok', '孤立的聊天紀錄', '沒有');
         if (future) add('warn', '訊息時間', future + ' 則的時間在「未來」（最晚 ' + fmtT(maxT) + '）', '手機時鐘可能曾被調快，會影響每日留言、學習進度等排程。請確認系統時間是「自動設定」。');
         else add('ok', '訊息時間', '沒有未來時間的訊息');
