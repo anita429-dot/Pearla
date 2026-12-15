@@ -12,7 +12,7 @@ const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
   'styles/base.css', 'styles/features.css', 'styles/glass.css', 'styles/journal.css', 'styles/moon.css',
   'styles/pixel.css', 'styles/cat.css', 'styles/doodle.css', 'styles/splash.css', 'styles/fixes.css', 'styles/responsive.css', 'modules/profile.css',
-  'modules/ripple-engine.js', 'modules/glass-ripple.js', 'modules/splash.js', 'modules/fixes.js', 'modules/diagnose.js', 'modules/anniversary.js', 'modules/doodle.js', 'modules/data-usage.js', 'modules/profile.js',
+  'modules/ripple-engine.js', 'modules/glass-ripple.js', 'modules/splash.js', 'modules/fixes.js', 'modules/diagnose.js', 'modules/anniversary.js', 'modules/doodle.js', 'modules/data-usage.js', 'modules/profile.js', 'modules/links.js',
   'modules/app/01-core.js', 'modules/app/02-views.js', 'modules/app/02b-contact-guide.js', 'modules/app/03-cards.js',
   'modules/app/04-reply.js', 'modules/app/05-calendar.js', 'modules/app/06-inspiration.js', 'modules/app/07-meihua.js',
   'modules/app/08-tools.js', 'modules/app/09-moments.js', 'modules/app/10-answerbook.js', 'modules/app/11-events.js',
