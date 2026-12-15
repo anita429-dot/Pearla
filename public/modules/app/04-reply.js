@@ -21,6 +21,8 @@ function mig(o) {
         [['mood', '情緒'], ['heart', '心意'], ['intent', '交流意圖']].forEach(([k, n]) => { const id = uid(); o.cats.push({ id, sc: 's', kind: k, name: n, on: 1, as: [] }); (o.tags[k] || []).forEach(t => o.cards.push({ id: uid(), cat: id, text: t, on: 1 })); });
         delete o.tags;
     }
+    else
+        delete o.tags; /* 舊版欄位留下的空值 */
     delete o.pend;
     delete o.apend;
     if (!o.m3) {

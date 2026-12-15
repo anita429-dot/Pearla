@@ -319,7 +319,7 @@ function perCalc() {
     if (g.length) {
         /* 週期＝這次第一天到下次第一天（國際通用算法），下次經期 = 上次第一天 + 週期；不管經期提前結束或拖長，都不改變下次第一天，所以不再用「最後一天」去位移 */
         const last = g[g.length - 1], sh = 0;
-        if (p.live && p.live.s === last.s && !ended[last.s]) {
+        if (p.live && p.live.s === last.s && !(p.ended && p.ended[last.s])) {
             for (let j = last.n; j < len; j++)
                 mark(pAdd(last.s, j), 'pp');
         }
