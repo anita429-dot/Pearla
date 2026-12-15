@@ -345,3 +345,7 @@ html,body{overscroll-behavior:none}
 .mom-ct .mom-cc .mom-cimg{margin:2px 0 0!important}
 /* 留言輸入框有焦點時，列表底部多留空間，輸入框才有辦法一路捲到鍵盤上緣 */
 html.mom-typing #v{padding-bottom:calc(var(--vvh,100dvh)*.5)}
+
+/* 主頁按鍵名稱固定完整顯示（四個字不再截成「兩個字…」）：膠囊可以比格子稍寬，不裁切 */
+html .pager .tile .tile-label{max-width:none;overflow:visible;text-overflow:clip;white-space:nowrap;flex:none}
+html[data-theme=glass][data-skin=cat] .pager .tile .tile-label{padding-left:5px;padding-right:5px}
