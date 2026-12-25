@@ -172,6 +172,13 @@ function calMoodPop(btn) {
     bx.style.left = left + 'px';
     bx.style.top = top + 'px';
 }
+/* 編輯心情清單：改名、刪除、開關（和「字卡 → 其他 → 今日心情」是同一份清單） */
+let calMoodDelId = null;
+function calMoodListSheet() {
+    const ms = ensureTodayMoods();
+    const rows = ms.length ? ms.map(m => '<div class="ci cal2-row' + (m.on === 0 ? ' off' : '') + '"><div class="grow" style="min-width:0"><b style="font-weight:500">' + esc(m.emoji + ' ' + m.text) + '</b></div><button type="button" class="btn" data-a="calmoodedit1" data-i="' + m.id + '" style="width:auto;margin:0;padding:6px 12px">修改</button><button type="button" class="btn d" data-a="calmooddel" data-i="' + m.id + '" style="width:auto;margin:0;padding:6px 12px;border-style:solid">' + (calMoodDelId === m.id ? '確定刪除？' : '刪除') + '</button><button type="button" class="sw ' + (m.on === 0 ? '' : 'on') + '" data-a="calmoodtog" data-i="' + m.id + '" aria-label="' + (m.on === 0 ? '啟用' : '停用') + esc(m.emoji + m.text) + '"></button></div>').join('') : '<div class="empty">還沒有心情，點下方新增一個。</div>';
+    sheet('編輯心情', '<p class="hint" style="margin:0 0 6px">這份清單和「字卡 → 其他 → 今日心情」相同。關閉的心情不會被抽成今日心情；已記錄的心情不會因為改名或刪除而改變。</p><div class="cal2-moodlist">' + rows + '</div><button type="button" class="btn s" data-a="calmoodnew" style="margin-top:8px">＋ 新增心情</button><button type="button" class="btn" data-a="calmoodfin">完成</button>');
+}
 /* 每日留言／心情：打了但還沒送出的內容，切換日期後不會清空（每個日期各自保留；送出後才清掉） */
 const calDraft = {};
 document.addEventListener('input', function (e) {
@@ -208,7 +215,7 @@ function calDayBody() {
     if (evs.length)
         det += '<div class="cal2-box"><h3>當日事件</h3>' + evs.map(e => '<div class="cal2-ct"><div class="cal2-nm">' + esc(e.name) + '</div>' + (e.note ? '<div class="cal2-v" style="color:var(--soft)">' + esc(e.note) + '</div>' : '') + '</div>').join('') + '</div>';
     const mine = (S.dmine && S.dmine[calSel]) || {}, mv0 = moodSplit(mine.mood || '');
-    const my = '<div class="cal2-box"><h3>我的每日留言與心情</h3><div class="cal2-k" style="margin-top:0">今日心情</div><button type="button" class="btn cal2-pick" data-a="calmoodpick">選擇心情</button><div class="cal2-mrow"><input class="cal2-in cal2-em" id="cal-me" type="text" maxlength="4" placeholder="😊" value="' + esc(dr.e != null ? dr.e : mv0[0]) + '"><input class="cal2-in" id="cal-mood" type="text" maxlength="20" placeholder="直接輸入只會記錄這天的心情，不會加入心情清單" value="' + esc(dr.m != null ? dr.m : mv0[1]) + '"></div><div class="cal2-k">每日留言</div><textarea class="cal2-in" id="cal-msg" rows="3" maxlength="300" placeholder="寫下這天想留的話">' + esc(dr.x != null ? dr.x : (mine.x || '')) + '</textarea><button type="button" class="btn s" data-a="calsave" style="margin:8px 0 0">' + (mine.x || mine.mood ? '儲存修改' : '儲存') + '</button></div>';
+    const my = '<div class="cal2-box"><h3>我的每日留言與心情</h3><div class="cal2-k" style="margin-top:0">今日心情</div><div class="cal2-pickrow"><button type="button" class="btn cal2-pick" data-a="calmoodpick">選擇心情</button><button type="button" class="btn cal2-pick" data-a="calmoodlist">編輯訊息</button></div><div class="cal2-mrow"><input class="cal2-in cal2-em" id="cal-me" type="text" maxlength="4" placeholder="😊" value="' + esc(dr.e != null ? dr.e : mv0[0]) + '"><input class="cal2-in" id="cal-mood" type="text" maxlength="20" placeholder="直接輸入只會記錄這天的心情，不會加入心情清單" value="' + esc(dr.m != null ? dr.m : mv0[1]) + '"></div><div class="cal2-k">每日留言</div><textarea class="cal2-in" id="cal-msg" rows="3" maxlength="300" placeholder="寫下這天想留的話">' + esc(dr.x != null ? dr.x : (mine.x || '')) + '</textarea><button type="button" class="btn s" data-a="calsave" style="margin:8px 0 0">' + (mine.x || mine.mood ? '儲存修改' : '儲存') + '</button></div>';
     return det + my;
 }
 function calRemBody() {

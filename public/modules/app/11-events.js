@@ -734,9 +734,15 @@ document.addEventListener('click', e => {
             }
             else
                 moods.push({ id: uid(), emoji: moodDraft.emoji, text, on: 1 });
+            const back = !!moodDraft.fromList;
             moodDraft = null;
             moodEditMode = false;
             save();
+            if (back) {
+                calMoodListSheet();
+                toast('心情已保存');
+                break;
+            }
             closeSheet();
             render();
             toast('心情已保存');
@@ -3995,6 +4001,54 @@ document.addEventListener('click', e => {
         }
         case 'calmoodpick':
             calMoodPop(A);
+            break;
+        case 'calmoodlist':
+            closeCalPop();
+            calMoodDelId = null;
+            calMoodListSheet();
+            break;
+        case 'calmoodnew':
+            moodDraft = { id: null, emoji: '', text: '', fromList: true };
+            sheet('新增今日心情', todayMoodEditor());
+            break;
+        case 'calmoodedit1': {
+            const m = ensureTodayMoods().find(x => x.id === i);
+            if (m) {
+                moodDraft = { id: m.id, emoji: m.emoji, text: m.text, fromList: true };
+                sheet('修改今日心情', todayMoodEditor());
+            }
+            break;
+        }
+        case 'calmoodtog': {
+            const m = ensureTodayMoods().find(x => x.id === i);
+            if (m) {
+                m.on = m.on === 0 ? 1 : 0;
+                todayMood();
+                save();
+            }
+            calMoodListSheet();
+            break;
+        }
+        case 'calmooddel':
+            if (calMoodDelId !== i) {
+                calMoodDelId = i;
+            }
+            else {
+                S.todayMoods = ensureTodayMoods().filter(x => x.id !== i);
+                calMoodDelId = null;
+                save();
+                toast('已刪除');
+            }
+            calMoodListSheet();
+            break;
+        case 'calmoodfin':
+            calMoodDelId = null;
+            closeSheet();
+            {
+                const st = $('#v').scrollTop;
+                render();
+                $('#v').scrollTop = st;
+            }
             break;
         case 'calmood': {
             const m = ensureTodayMoods().find(x => x.id === i), el = $('#cal-mood'), ee = $('#cal-me');
