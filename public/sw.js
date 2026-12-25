@@ -23,7 +23,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== FONT_CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== FONT_CACHE && !k.startsWith('meihua-')).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 const isCode = u => /\.(html|css|js|webmanifest)$/.test(u.pathname) || u.pathname.endsWith('/');
 self.addEventListener('fetch', e => {
