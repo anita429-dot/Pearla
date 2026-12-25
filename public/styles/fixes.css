@@ -349,3 +349,14 @@ html.mom-typing #v{padding-bottom:calc(var(--vvh,100dvh)*.5)}
 /* 主頁按鍵名稱固定完整顯示（四個字不再截成「兩個字…」）：膠囊可以比格子稍寬，不裁切 */
 html .pager .tile .tile-label{max-width:none;overflow:visible;text-overflow:clip;white-space:nowrap;flex:none}
 html[data-theme=glass][data-skin=cat] .pager .tile .tile-label{padding-left:5px;padding-right:5px}
+
+/* 霧海：選擇心情的標籤（彈窗底色是淺的，字原本是白的，看不見）改成深色字 */
+html[data-theme=glass] .calpop-box{color:#2f3d5c}
+html[data-theme=glass] .cal2-mc{color:#2f3d5c;background:#fff;border-color:#b3c1df}
+html[data-theme=glass] .cal2-mc.on{color:#fff;background:#6f86c4;border-color:#6f86c4}
+html[data-theme=glass] .cal2-mc.add{color:#4d5f88;border-color:#8396bf}
+
+/* 月曆「選擇心情」與「編輯訊息」並排 */
+.cal2-pickrow{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 8px}
+.cal2-pickrow .cal2-pick{margin:0}
+.cal2-moodlist .cal2-row{gap:8px}
