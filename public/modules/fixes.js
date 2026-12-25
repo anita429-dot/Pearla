@@ -139,7 +139,7 @@
         if (kbVars.was && !open)
             chatFocus = false;
         kbVars.was = open;
-        var ae = document.activeElement, inF = !!(ae && ae.closest && (ae.closest('#f') || (ae.closest('#v') && isField(ae)))), kc = inF && (open || chatFocus);
+        var ae = document.activeElement, inF = !!(ae && ae.closest && (ae.closest('#f') || (ae.closest('#v') && isField(ae)))), kc = (inF && (open || chatFocus)) || (chatFocus && open); /* 鍵盤還開著時，就算輸入框暫時失焦（按送出、表情鍵），導覽列也不要冒出來 */
         if (kc && !open) {
             root.style.setProperty('--vvt', Math.max(0, vv.offsetTop || 0) + 'px');
             root.style.setProperty('--vvh', vv.height + 'px');
@@ -211,7 +211,7 @@
         kbVars();
         [120, 350, 700, 1000].forEach(function (ms) { setTimeout(function () { kbVars(); reveal(); }, ms); });
     });
-    document.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; if (!(a && a.closest && (a.closest('#f') || (a.closest('#v') && isField(a)))))
+    document.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; if (!(a && a.closest && (a.closest('#f') || (a.closest('#v') && isField(a)))) && !root.classList.contains('kb-open'))
         chatFocus = false; if (!isField(a)) {
         kbVars._k = null;
         kbVars();
